@@ -13,8 +13,10 @@ import (
 
 	"github.com/dusaan-m/scoring-scraper/internal/config"
 	"github.com/dusaan-m/scoring-scraper/internal/crypto"
+	"github.com/dusaan-m/scoring-scraper/internal/email"
 	"github.com/dusaan-m/scoring-scraper/internal/store"
 	"github.com/dusaan-m/scoring-scraper/internal/web"
+	"github.com/dusaan-m/scoring-scraper/internal/worker"
 )
 
 func main() {
@@ -45,7 +47,26 @@ func run() error {
 		}
 	}()
 
-	if count, err := dataStore.MarkInterruptedJobs(context.Background()); err != nil {
+	mailer := email.NewMailerFromConfig(cfg, logger)
+	hub := worker.NewHub(worker.HubConfig{Logger: logger})
+	manager, err := worker.NewManager(worker.ManagerConfig{
+		Store:              dataStore,
+		Hub:                hub,
+		Notifier:           mailer,
+		ScoringBaseURL:     cfg.ScoringBaseURL,
+		ScoringInsecureTLS: cfg.ScoringInsecureTLS,
+		DataDir:            cfg.DataDir,
+		WorkersPerJob:      cfg.ScraperWorkersPerJob,
+		MaxGlobalWorkers:   cfg.ScraperMaxGlobalWorkers,
+		FinancialsCacheTTL: time.Duration(cfg.CacheFinancialsTTLHours) * time.Hour,
+		OwnershipCacheTTL:  time.Duration(cfg.CacheOwnershipTTLHours) * time.Hour,
+		Logger:             logger,
+	})
+	if err != nil {
+		return fmt.Errorf("initialize worker manager: %w", err)
+	}
+
+	if count, err := manager.RecoverInterrupted(context.Background()); err != nil {
 		return fmt.Errorf("mark interrupted jobs on startup: %w", err)
 	} else if count > 0 {
 		logger.Info("marked interrupted jobs on startup", "count", count)
@@ -56,8 +77,15 @@ func run() error {
 		return fmt.Errorf("initialize sessions: %w", err)
 	}
 	server := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           web.NewRouter(web.Dependencies{Config: cfg, Logger: logger, Store: dataStore, Sessions: sessions}),
+		Addr: fmt.Sprintf(":%d", cfg.Port),
+		Handler: web.NewRouter(web.Dependencies{
+			Config:   cfg,
+			Logger:   logger,
+			Store:    dataStore,
+			Sessions: sessions,
+			Hub:      hub,
+			Manager:  manager,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -84,6 +112,9 @@ func run() error {
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		result = errors.Join(result, fmt.Errorf("shutdown HTTP server: %w", err))
+	}
+	if err := manager.Shutdown(shutdownCtx); err != nil {
+		result = errors.Join(result, fmt.Errorf("shutdown worker manager: %w", err))
 	}
 	if count, err := dataStore.MarkInterruptedJobs(context.Background()); err != nil {
 		result = errors.Join(result, fmt.Errorf("mark interrupted jobs on shutdown: %w", err))

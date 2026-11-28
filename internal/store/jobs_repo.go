@@ -190,6 +190,17 @@ func (s *Store) UpdateJobResultPath(ctx context.Context, id, resultPath string) 
 	return requireRowsAffected(result)
 }
 
+func (s *Store) UpdateJobForceFresh(ctx context.Context, id string, forceFresh bool) error {
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE jobs SET force_fresh = ?, updated_at = ? WHERE id = ?`,
+		forceFresh, time.Now().UTC(), id,
+	)
+	if err != nil {
+		return fmt.Errorf("update job force_fresh: %w", err)
+	}
+	return requireRowsAffected(result)
+}
+
 func (s *Store) DeleteJob(ctx context.Context, id, ownerUsername string) error {
 	result, err := s.db.ExecContext(ctx,
 		`DELETE FROM jobs WHERE id = ? AND owner_username = ?`, id, normalizeOwner(ownerUsername),

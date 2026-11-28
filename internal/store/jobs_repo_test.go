@@ -148,6 +148,29 @@ func TestJobStatusProgressAndResultUpdates(t *testing.T) {
 	if err := s.UpdateJobStatus(ctx, "missing", domain.JobStatusRunning, ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("UpdateJobStatus missing error = %v", err)
 	}
+	if err := s.UpdateJobForceFresh(ctx, "job", true); err != nil {
+		t.Fatal(err)
+	}
+	job, err = s.GetJob(ctx, "job")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !job.ForceFresh {
+		t.Fatalf("expected ForceFresh=true after update")
+	}
+	if err := s.UpdateJobForceFresh(ctx, "job", false); err != nil {
+		t.Fatal(err)
+	}
+	job, err = s.GetJob(ctx, "job")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.ForceFresh {
+		t.Fatalf("expected ForceFresh=false after update")
+	}
+	if err := s.UpdateJobForceFresh(ctx, "missing", true); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("UpdateJobForceFresh missing error = %v, want ErrNotFound", err)
+	}
 }
 
 func TestMarkInterruptedJobsAndQueuedFIFO(t *testing.T) {

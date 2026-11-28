@@ -9,6 +9,7 @@ import (
 	"github.com/dusaan-m/scoring-scraper/internal/config"
 	"github.com/dusaan-m/scoring-scraper/internal/crypto"
 	"github.com/dusaan-m/scoring-scraper/internal/store"
+	"github.com/dusaan-m/scoring-scraper/internal/worker"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -18,6 +19,8 @@ type Dependencies struct {
 	Logger   *slog.Logger
 	Store    *store.Store
 	Sessions *crypto.SessionManager
+	Hub      *worker.Hub
+	Manager  *worker.Manager
 }
 
 func NewRouter(deps Dependencies) http.Handler {
