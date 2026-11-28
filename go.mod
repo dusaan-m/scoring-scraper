@@ -2,7 +2,10 @@ module github.com/dusaan-m/scoring-scraper
 
 go 1.26.0
 
-require modernc.org/sqlite v1.63.0
+require (
+	github.com/go-chi/chi/v5 v5.5.0
+	modernc.org/sqlite v1.63.0
+)
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
