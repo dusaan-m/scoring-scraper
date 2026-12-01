@@ -764,16 +764,7 @@ func displayStatus(status domain.JobItemStatus) string {
 }
 
 func combinedErrors(item domain.JobItem) string {
-	parts := make([]string, 0, 1+len(item.Warnings))
-	if strings.TrimSpace(item.ErrorMessage) != "" {
-		parts = append(parts, strings.TrimSpace(item.ErrorMessage))
-	}
-	for _, warning := range item.Warnings {
-		if warning = strings.TrimSpace(warning); warning != "" {
-			parts = append(parts, warning)
-		}
-	}
-	return strings.Join(parts, "; ")
+	return domain.FormatItemIssues(item.ErrorMessage, item.Warnings)
 }
 
 func formatOwners(owners []domain.Owner) string {

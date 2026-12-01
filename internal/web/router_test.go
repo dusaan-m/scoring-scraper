@@ -21,7 +21,7 @@ func TestRouterSessionResponseDoesNotExposePassword(t *testing.T) {
 	const password = "never-return-this-password"
 	request := httptest.NewRequest(http.MethodGet, "/api/session", nil)
 	addSessionCookie(t, request, manager, crypto.SessionPayload{
-		Username: "alice", Email: "alice@example.com", Password: password,
+		Username: "alice", Password: password,
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
 	recorder := httptest.NewRecorder()
@@ -37,7 +37,7 @@ func TestRouterSessionResponseDoesNotExposePassword(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if response["username"] != "alice" || response["email"] != "alice@example.com" {
+	if response["username"] != "alice" {
 		t.Errorf("session response = %v", response)
 	}
 }

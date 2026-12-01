@@ -1,0 +1,38 @@
+package views
+
+import "github.com/dusaan-m/scoring-scraper/internal/web/assets"
+
+templ NotFoundPage(props LayoutProps) {
+	if props.Authenticated {
+		@Layout(props) {
+			<section class="card empty-state" style="padding: 40px 20px;">
+				<strong style="font-size: 1.05rem;">Page not found</strong>
+				<p class="card-subtitle" style="margin: 6px 0 18px;">
+					The page you requested does not exist or may have moved.
+				</p>
+				<div class="actions-row" style="justify-content: center;">
+					<a class="btn btn-primary" href="/">Back to Workspace</a>
+					<a class="btn btn-secondary" href="/history">Job History</a>
+				</div>
+			</section>
+		}
+	} else {
+		@Layout(props) {
+			<div class="auth-wrap">
+				<div class="auth-theme-slot">
+					@ThemeToggleButton()
+				</div>
+				<section class="card auth-card" style="text-align: center;">
+					<div class="auth-brand">
+						<img src={ assets.AssetURL("/static/icons/favicon.svg") } alt="Scoring.rs Scraper" width="44" height="44"/>
+						<div>
+							<h1>Page not found</h1>
+							<p>The page you requested does not exist.</p>
+						</div>
+					</div>
+					<a class="btn btn-primary btn-full" href="/login">Go to Sign in</a>
+				</section>
+			</div>
+		}
+	}
+}

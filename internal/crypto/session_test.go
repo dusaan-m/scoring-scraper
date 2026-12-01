@@ -28,7 +28,7 @@ func TestSessionSealUnsealRoundTripNormalizesUsername(t *testing.T) {
 	if got.Username != "mixed.user" {
 		t.Errorf("Username = %q, want mixed.user", got.Username)
 	}
-	if got.Password != payload.Password || got.Email != payload.Email {
+	if got.Password != payload.Password {
 		t.Errorf("Unseal() lost session fields: %+v", got)
 	}
 }
@@ -206,7 +206,6 @@ func testSessionPayload(expiresAt time.Time) SessionPayload {
 	return SessionPayload{
 		Username:  "test.user",
 		Password:  "test-password",
-		Email:     "test@example.com",
 		IssuedAt:  time.Now(),
 		ExpiresAt: expiresAt,
 	}

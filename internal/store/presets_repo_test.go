@@ -88,3 +88,30 @@ func TestPresetsCRUDAndCrossUserIsolation(t *testing.T) {
 		t.Fatalf("missing UpdatePreset error = %v, want ErrNotFound", err)
 	}
 }
+
+func TestGetPresetByID(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	preset := &domain.Preset{
+		ID:            "preset-lookup",
+		OwnerUsername: "Bob",
+		Name:          "Custom Lookup",
+		Currency:      "EUR",
+		Years:         []int{2024},
+		Categories:    []string{"Scoring"},
+	}
+	if err := s.CreatePreset(ctx, preset); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.GetPresetByID(ctx, "preset-lookup")
+	if err != nil {
+		t.Fatalf("GetPresetByID() error = %v", err)
+	}
+	if got.ID != "preset-lookup" || got.OwnerUsername != "bob" || got.Name != "Custom Lookup" {
+		t.Fatalf("GetPresetByID() = %+v", got)
+	}
+	if _, err := s.GetPresetByID(ctx, "does-not-exist"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetPresetByID(missing) error = %v, want ErrNotFound", err)
+	}
+}

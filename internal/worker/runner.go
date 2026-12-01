@@ -360,7 +360,7 @@ func (m *Manager) processWorkGroup(
 			}
 			m.commitWorkGroupOutcome(job, group, itemOutcome{
 				status:       domain.JobItemStatusFailed,
-				errorMessage: err.Error(),
+				errorMessage: domain.FormatIssueReason(err.Error()),
 				durationMS:   elapsedMillis(started, m.now()),
 			}, progress)
 			return
@@ -522,7 +522,7 @@ func (m *Manager) commitWorkGroupOutcome(
 				Status:       item.Status,
 				FromCache:    item.FromCache,
 				DurationMS:   item.DurationMS,
-				ErrorMessage: item.ErrorMessage,
+				ErrorMessage: domain.FormatItemIssues(item.ErrorMessage, item.Warnings),
 			},
 			progress.processed,
 			job.TotalRows,

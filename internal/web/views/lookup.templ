@@ -1,0 +1,475 @@
+package views
+
+import (
+	"fmt"
+	"net/url"
+)
+
+func lookupExportURL(props LookupResultProps) string {
+	q := props.MB
+	if q == "" {
+		q = props.Query
+	}
+	vals := url.Values{}
+	vals.Set("q", q)
+	vals.Set("currency", props.Currency)
+	return "/lookup/export?" + vals.Encode()
+}
+
+func kpiTrendClass(val string) string {
+	if IsNegativeDisplay(val) {
+		return "is-red"
+	}
+	if IsPositivePercent(val) {
+		return "is-emerald"
+	}
+	return ""
+}
+
+templ lookupStatementsTable(groups []LookupGroupSection, years []int) {
+	if len(groups) == 0 {
+		<div class="empty-state inset-panel">
+			<strong>No financial statement lines</strong>
+			<span>No statement data was returned for this endpoint.</span>
+		</div>
+	} else {
+		<div class="data-table-wrap custom-scrollbar">
+			<table class="data-table">
+				<thead>
+					<tr>
+						<th class="sticky-col">Metric</th>
+						for _, yr := range years {
+							<th class="num-col">{ fmt.Sprintf("%d", yr) }</th>
+						}
+					</tr>
+				</thead>
+				<tbody>
+					for _, grp := range groups {
+						<tr class="group-row">
+							<td colspan={ fmt.Sprintf("%d", len(years)+1) }>
+								{ grp.GroupName }
+							</td>
+						</tr>
+						for _, row := range grp.Rows {
+							<tr x-show={ fmt.Sprintf("matchesMetric(%q, %q)", row.Key, row.EnglishName) }>
+								<td
+									class="sticky-col max-w-[300px]"
+									title={ row.EnglishName + " — " + row.Tooltip }
+								>
+									<div class="font-medium" style="color: var(--ink-primary);">{ row.Key }</div>
+									if row.EnglishName != "" && row.EnglishName != row.Key {
+										<div class="text-[11px]" style="color: var(--ink-secondary);">{ row.EnglishName }</div>
+									}
+								</td>
+								for _, yr := range years {
+									{{ val, ok := row.ValuesByYear[yr] }}
+									<td class={ "num-col whitespace-nowrap", templ.KV("val-neg", ok && IsNegativeDisplay(val)) }>
+										if ok && val != "" {
+											{ val }
+										} else {
+											<span style="color: var(--ink-muted);">-</span>
+										}
+									</td>
+								}
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+templ LookupResultCard(props LookupResultProps) {
+	if props.Error != "" {
+		@ErrorAlert(props.Error)
+	} else {
+		<div x-data="lookupView()" class="stack">
+			<!-- Company Overview Card -->
+			<section class="card stack">
+				<div class="card-header" style="margin-bottom: 0;">
+					<div class="min-w-0 flex-1 space-y-1.5">
+						<div class="flex flex-wrap items-center gap-2">
+							<h2 class="card-title" style="font-size: 1.12rem;">
+								if props.ResolvedName != "" {
+									{ props.ResolvedName }
+								} else {
+									{ props.Query }
+								}
+							</h2>
+							<span class="chip chip-neutral font-semibold">{ props.Currency }</span>
+							if props.FromCache {
+								<span class="chip chip-emerald">
+									<span class="chip-dot" aria-hidden="true"></span>
+									<span>Cached</span>
+								</span>
+							} else {
+								<span class="chip chip-blue">
+									<span class="chip-dot" aria-hidden="true"></span>
+									<span>Live Fetch</span>
+								</span>
+							}
+						</div>
+						if props.FullName != "" && props.FullName != props.ResolvedName {
+							<p class="card-subtitle">{ props.FullName }</p>
+						}
+						<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs pt-0.5" style="color: var(--ink-secondary);">
+							if props.MB != "" {
+								<span class="inline-flex items-center gap-1">
+									<span>MB:</span>
+									<button
+										type="button"
+										data-copy-text={ props.MB }
+										title="Copy MB"
+										class="code-pill code-pill-btn font-semibold"
+									>
+										{ props.MB }
+									</button>
+								</span>
+							}
+							if props.PIB != "" {
+								<span class="inline-flex items-center gap-1">
+									<span>PIB:</span>
+									<button
+										type="button"
+										data-copy-text={ props.PIB }
+										title="Copy PIB"
+										class="code-pill code-pill-btn"
+									>
+										{ props.PIB }
+									</button>
+								</span>
+							}
+							if props.FetchedAt != "" {
+								<span style="color: var(--ink-muted);">Updated { props.FetchedAt }</span>
+							}
+						</div>
+					</div>
+
+					<div class="actions-row shrink-0">
+						if props.CompanyURL != "" {
+							<a
+								href={ templ.URL(props.CompanyURL) }
+								target="_blank"
+								rel="noopener noreferrer"
+								class="btn btn-ghost btn-compact"
+							>
+								scoring.rs &nearr;
+							</a>
+						}
+						<a
+							href={ templ.URL(lookupExportURL(props)) }
+							class="btn btn-primary btn-compact"
+						>
+							<svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+							</svg>
+							<span>Export Single Company Excel</span>
+						</a>
+					</div>
+				</div>
+
+				if len(props.Warnings) > 0 {
+					<div class="alert alert-amber text-xs space-y-1">
+						for _, w := range props.Warnings {
+							<div>&bull; { w }</div>
+						}
+					</div>
+				}
+
+				<!-- Derived Analytics Highlights -->
+				if props.Analytics.Available {
+					<div class="stack pt-1" style="gap: 10px;">
+						<div class="stat-grid-6 tabular-nums">
+							<div class="stat-box">
+								<div class="stat-label">Revenue CAGR</div>
+								<div class={ "stat-value", kpiTrendClass(props.Analytics.RevenueCAGR) }>{ props.Analytics.RevenueCAGR }</div>
+							</div>
+							<div class="stat-box">
+								<div class="stat-label">EBITDA CAGR</div>
+								<div class={ "stat-value", kpiTrendClass(props.Analytics.EBITDACAGR) }>{ props.Analytics.EBITDACAGR }</div>
+							</div>
+							<div class="stat-box">
+								<div class="stat-label">Avg Revenue</div>
+								<div class="stat-value">{ props.Analytics.AvgRevenue }</div>
+							</div>
+							<div class="stat-box">
+								<div class="stat-label">Avg EBITDA</div>
+								<div class="stat-value">{ props.Analytics.AvgEBITDA }</div>
+							</div>
+							<div class="stat-box">
+								<div class="stat-label">EBITDA Margin</div>
+								<div class={ "stat-value", kpiTrendClass(props.Analytics.AvgEBITDAMargin) }>{ props.Analytics.AvgEBITDAMargin }</div>
+							</div>
+							<div class="stat-box">
+								<div class="stat-label">Latest Rev YoY</div>
+								<div class={ "stat-value", kpiTrendClass(props.Analytics.LatestRevYoY) }>{ props.Analytics.LatestRevYoY }</div>
+							</div>
+						</div>
+						if len(props.Analytics.AnomalyFlags) > 0 {
+							<div class="flex flex-wrap items-center gap-1.5">
+								<span class="section-title mr-1">Flags</span>
+								for _, flag := range props.Analytics.AnomalyFlags {
+									<span class="chip chip-red">
+										<span class="chip-dot" aria-hidden="true"></span>
+										<span>{ flag }</span>
+									</span>
+								}
+							</div>
+						}
+					</div>
+				}
+			</section>
+
+			<!-- Ownership, Directors & Related Entities -->
+			<section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+				<!-- Ownership -->
+				<div class="card stack" style="gap: 12px;">
+					<div class="card-header" style="margin-bottom: 0; padding-bottom: 10px;">
+						<h3 class="card-title">Ownership Structure</h3>
+						<span class="chip chip-neutral tabular-nums">{ fmt.Sprintf("%d", len(props.Network.Owners)) }</span>
+					</div>
+					if len(props.Network.Owners) == 0 {
+						<p class="text-xs" style="color: var(--ink-muted);">No ownership data reported.</p>
+					} else {
+						<div class="stack" style="gap: 10px;">
+							for _, owner := range props.Network.Owners {
+								{{ pctLabel, pctWidth := FormatOwnerPercent(owner) }}
+								<div class="space-y-1.5">
+									<div class="flex items-center justify-between gap-2 text-xs">
+										<div class="min-w-0 flex items-center gap-1.5">
+											<span class="font-medium truncate" style="color: var(--ink-primary);" title={ owner.Name }>{ owner.Name }</span>
+											if owner.EntityType != "" {
+												<span class="code-pill shrink-0" style="font-size: 0.68rem;">
+													{ owner.EntityType }
+												</span>
+											}
+										</div>
+										<span class="font-mono font-semibold tabular-nums shrink-0" style="color: var(--ink-primary);">{ pctLabel }</span>
+									</div>
+									<div class="meter-track meter-track-sm">
+										<div class="meter-fill" style={ fmt.Sprintf("width: %d%%;", pctWidth) }></div>
+									</div>
+								</div>
+							}
+						</div>
+					}
+				</div>
+
+				<!-- Directors -->
+				<div class="card stack" style="gap: 12px;">
+					<div class="card-header" style="margin-bottom: 0; padding-bottom: 10px;">
+						<h3 class="card-title">Directors &amp; Representatives</h3>
+						<span class="chip chip-neutral tabular-nums">{ fmt.Sprintf("%d", len(props.Network.Directors)) }</span>
+					</div>
+					if len(props.Network.Directors) == 0 {
+						<p class="text-xs" style="color: var(--ink-muted);">No directors or representatives reported.</p>
+					} else {
+						<ul class="space-y-1.5 text-xs max-h-60 overflow-y-auto custom-scrollbar" style="margin: 0; padding: 0; list-style: none;">
+							for _, dir := range props.Network.Directors {
+								<li class="inset-panel" style="padding: 8px 10px; color: var(--ink-primary);">
+									{ dir }
+								</li>
+							}
+						</ul>
+					}
+				</div>
+
+				<!-- Related Entities -->
+				<div class="card stack" style="gap: 12px;">
+					<div class="card-header" style="margin-bottom: 0; padding-bottom: 10px;">
+						<h3 class="card-title">Related Entities</h3>
+						<span class="chip chip-neutral tabular-nums">{ fmt.Sprintf("%d", len(props.Network.RelatedEntities)) }</span>
+					</div>
+					if len(props.Network.RelatedEntities) == 0 {
+						<p class="text-xs" style="color: var(--ink-muted);">No related entities reported.</p>
+					} else {
+						<ul class="space-y-1.5 text-xs max-h-60 overflow-y-auto custom-scrollbar" style="margin: 0; padding: 0; list-style: none;">
+							for _, rel := range props.Network.RelatedEntities {
+								<li class="inset-panel" style="padding: 8px 10px; color: var(--ink-primary);">
+									{ rel }
+								</li>
+							}
+						</ul>
+					}
+				</div>
+			</section>
+
+			<!-- Multi-Year Financial Statements -->
+			<section class="card stack">
+				<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+					<div class="segmented self-start" role="tablist">
+						<button
+							type="button"
+							role="tab"
+							@click="statementTab = 'skraceni'"
+							:class="{ 'is-active': statementTab === 'skraceni' }"
+							class="segmented-btn"
+						>
+							Skraceni (Core)
+						</button>
+						<button
+							type="button"
+							role="tab"
+							@click="statementTab = 'kompletni'"
+							:class="{ 'is-active': statementTab === 'kompletni' }"
+							class="segmented-btn"
+						>
+							Kompletni 2021 (Full)
+						</button>
+					</div>
+
+					<div class="input-action-row w-full sm:w-72">
+						<input
+							type="search"
+							x-model="metricFilter"
+							placeholder="Filter financial rows..."
+							class="input-compact"
+						/>
+						<button
+							type="button"
+							x-show="metricFilter.trim() !== ''"
+							x-cloak
+							@click="clearFilter()"
+							class="btn btn-ghost btn-compact"
+						>
+							Clear
+						</button>
+					</div>
+				</div>
+
+				<div x-show="statementTab === 'skraceni'">
+					@lookupStatementsTable(props.SkraceniGroups, props.Years)
+				</div>
+				<div x-show="statementTab === 'kompletni'" x-cloak>
+					@lookupStatementsTable(props.KompletniGroups, props.Years)
+				</div>
+			</section>
+		</div>
+	}
+}
+
+templ LookupPage(props LookupPageProps) {
+	@Layout(props.Layout) {
+		<div
+			x-data={ fmt.Sprintf("lookupPage(%q, %q)", props.Query, props.Currency) }
+			class="stack"
+		>
+			<div class="page-header">
+				<div>
+					<h1 class="page-title">Single-Company Quick Lookup</h1>
+					<p class="page-subtitle">
+						Inspect multi-year financials, derived ratios, ownership, directors, and related entities, or export an Excel workbook.
+					</p>
+				</div>
+			</div>
+
+			<section class="card stack" style="gap: 12px;">
+				<form
+					x-ref="lookupForm"
+					hx-post="/lookup/search"
+					hx-target="#lookup-results"
+					hx-swap="innerHTML"
+					hx-indicator="#lookup-spinner"
+					@submit="recordSearch(query, currency)"
+					class="flex flex-col md:flex-row md:items-center gap-2.5"
+				>
+					<input type="hidden" name="_csrf" value={ props.Layout.CSRFToken }/>
+					<div class="input-action-row flex-1">
+						<input
+							id="lookup-query-input"
+							type="text"
+							name="query"
+							x-model="query"
+							required
+							placeholder="Enter 8-digit MB (e.g. 06186688) or company name..."
+						/>
+						<button type="button" class="btn btn-secondary btn-compact" style="min-height: 38px;" data-paste-target="lookup-query-input">Paste</button>
+						<button type="button" class="btn btn-ghost btn-compact" style="min-height: 38px;" data-clear-target="lookup-query-input">Clear</button>
+					</div>
+					<div class="flex flex-wrap items-center gap-2.5 shrink-0">
+						<select
+							name="currency"
+							x-model="currency"
+							aria-label="Currency"
+							style="width: auto; min-width: 86px;"
+						>
+							<option value="EUR" selected?={ props.Currency == "" || props.Currency == "EUR" }>EUR</option>
+							<option value="RSD" selected?={ props.Currency == "RSD" }>RSD</option>
+							<option value="USD" selected?={ props.Currency == "USD" }>USD</option>
+						</select>
+						<label class="inline-flex items-center gap-2 cursor-pointer px-1">
+							<input
+								type="checkbox"
+								class="toggle-switch"
+								name="force_fresh"
+								value="true"
+								checked?={ props.ForceFresh }
+							/>
+							<span class="text-xs font-medium">Force fresh</span>
+						</label>
+						<button type="submit" class="btn btn-primary">
+							<span>Search</span>
+							<span id="lookup-spinner" class="htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+						</button>
+					</div>
+				</form>
+
+				<!-- Recent Lookups Strip -->
+				<div x-show="recentLookups.length > 0" x-cloak class="flex flex-wrap items-center gap-1.5 pt-2 border-t" style="border-color: var(--border-hairline);">
+					<span class="section-title mr-1">Recent</span>
+					<template x-for="(item, idx) in recentLookups" :key="item.q + '-' + item.currency">
+						<div class="pill-group">
+							<button
+								type="button"
+								@click="query = item.q; currency = item.currency; $nextTick(() => $refs.lookupForm.requestSubmit());"
+								class="pill-group-main"
+							>
+								<span x-text="item.q"></span>
+								<span class="pill-count" x-text="'(' + item.currency + ')'"></span>
+							</button>
+							<button
+								type="button"
+								@click="removeRecent(idx)"
+								class="pill-group-remove"
+								aria-label="Remove recent lookup"
+							>
+								&#x2715;
+							</button>
+						</div>
+					</template>
+					<button type="button" @click="clearRecent()" class="btn btn-ghost btn-compact" style="min-height: 28px; font-size: 0.74rem;">
+						Clear
+					</button>
+				</div>
+			</section>
+
+			<div id="lookup-results">
+				if props.InitialResult != nil {
+					@LookupResultCard(*props.InitialResult)
+				} else {
+					<div class="card empty-state">
+						<strong>Look up any Serbian company by MB or name</strong>
+						<span>Enter an 8-digit Matični broj or company name above to inspect financial statements, ownership, and ratios.</span>
+						<div class="actions-row justify-center mt-4">
+							<button
+								type="button"
+								@click="query = '00006666'; $nextTick(() => $refs.lookupForm.requestSubmit());"
+								class="pill-btn"
+							>
+								Try <span class="code-pill">00006666</span>
+							</button>
+							<button
+								type="button"
+								@click="query = '06186688'; $nextTick(() => $refs.lookupForm.requestSubmit());"
+								class="pill-btn"
+							>
+								Try <span class="code-pill">06186688</span>
+							</button>
+						</div>
+					</div>
+				}
+			</div>
+		</div>
+	}
+}

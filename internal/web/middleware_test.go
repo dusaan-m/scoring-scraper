@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -287,4 +288,81 @@ func responseCookie(t *testing.T, recorder *httptest.ResponseRecorder, name stri
 	}
 	t.Fatalf("response did not set cookie %q", name)
 	return nil
+}
+
+func TestCSRFMiddlewareMultipartAndContextOnPost(t *testing.T) {
+	var postContextToken string
+	handler := CSRFMiddleware(false, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		postContextToken = CSRFTokenFromContext(r.Context())
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	if err := writer.WriteField("_csrf", "known-token"); err != nil {
+		t.Fatal(err)
+	}
+	part, err := writer.CreateFormFile("file", "test.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, "MB\n00006666\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/upload", &body)
+	req.Host = "localhost:8080"
+	req.Header.Set("Origin", "http://localhost:8080")
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.AddCookie(&http.Cookie{Name: crypto.CSRFCookieName, Value: "known-token"})
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("multipart CSRF status = %d, want 200", rec.Code)
+	}
+	if postContextToken != "known-token" {
+		t.Fatalf("CSRFTokenFromContext on POST = %q, want %q", postContextToken, "known-token")
+	}
+
+	// Missing multipart token must still be rejected.
+	var badBody bytes.Buffer
+	badWriter := multipart.NewWriter(&badBody)
+	if err := badWriter.WriteField("_csrf", "wrong"); err != nil {
+		t.Fatal(err)
+	}
+	_ = badWriter.Close()
+	badReq := httptest.NewRequest(http.MethodPost, "http://localhost:8080/upload", &badBody)
+	badReq.Host = "localhost:8080"
+	badReq.Header.Set("Origin", "http://localhost:8080")
+	badReq.Header.Set("Content-Type", badWriter.FormDataContentType())
+	badReq.AddCookie(&http.Cookie{Name: crypto.CSRFCookieName, Value: "known-token"})
+
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusForbidden {
+		t.Fatalf("invalid multipart CSRF status = %d, want 403", badRec.Code)
+	}
+}
+
+func TestThemeFromRequest(t *testing.T) {
+	if got := ThemeFromRequest(nil); got != "" {
+		t.Errorf("ThemeFromRequest(nil) = %q, want empty", got)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	if got := ThemeFromRequest(req); got != "" {
+		t.Errorf("ThemeFromRequest(no cookie) = %q, want empty", got)
+	}
+	req.AddCookie(&http.Cookie{Name: ThemeCookieName, Value: "DARK"})
+	if got := ThemeFromRequest(req); got != "dark" {
+		t.Errorf("ThemeFromRequest(DARK) = %q, want dark", got)
+	}
+	req2 := httptest.NewRequest(http.MethodGet, "/", nil)
+	req2.AddCookie(&http.Cookie{Name: ThemeCookieName, Value: "light"})
+	if got := ThemeFromRequest(req2); got != "light" {
+		t.Errorf("ThemeFromRequest(light) = %q, want light", got)
+	}
 }

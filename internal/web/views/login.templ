@@ -1,0 +1,113 @@
+package views
+
+import "github.com/dusaan-m/scoring-scraper/internal/web/assets"
+
+templ LoginPage(props LoginProps) {
+	@Layout(LayoutProps{
+		Title:         "Sign In",
+		CSRFToken:     props.CSRFToken,
+		Theme:         props.Theme,
+		Authenticated: false,
+	}) {
+		<div class="auth-wrap">
+			<div class="auth-theme-slot">
+				@ThemeToggleButton()
+			</div>
+			<div class="card auth-card">
+				<div class="auth-brand">
+					<img src={ assets.AssetURL("/static/icons/favicon.svg") } alt="Scoring.rs Scraper" width="44" height="44"/>
+					<div>
+						<h1>Scoring.rs Scraper</h1>
+						<p>Sign in with your scoring.rs account</p>
+					</div>
+				</div>
+
+				if props.Notice != "" {
+					<div class="alert alert-blue" role="status" style="margin-bottom: 14px;">
+						{ props.Notice }
+					</div>
+				}
+				if props.Error != "" {
+					<div style="margin-bottom: 14px;">
+						@ErrorAlert(props.Error)
+					</div>
+				}
+
+				<form method="post" action="/login" class="stack" x-data="{ showPw: false, submitting: false }" @submit="submitting = true">
+					<input type="hidden" name="_csrf" value={ props.CSRFToken }/>
+
+					<div class="field">
+						<label for="username">Username</label>
+						<input
+							id="username"
+							name="username"
+							type="text"
+							required
+							autocomplete="username"
+							autocapitalize="none"
+							spellcheck="false"
+							value={ props.Username }
+							placeholder="Your scoring.rs username"
+						/>
+					</div>
+
+					<div class="field">
+						<label for="password">Password</label>
+						<div class="input-action-row">
+							<input
+								id="password"
+								name="password"
+								:type="showPw ? 'text' : 'password'"
+								required
+								autocomplete="current-password"
+								placeholder="Your scoring.rs password"
+							/>
+							<button
+								type="button"
+								@click="showPw = !showPw"
+								class="btn btn-secondary btn-compact"
+								style="min-height: 38px;"
+								x-text="showPw ? 'Hide' : 'Show'"
+							>
+								Show
+							</button>
+						</div>
+					</div>
+
+					<label class="toggle-row">
+						<span class="toggle-copy">
+							<span class="toggle-title">Remember me for 30 days</span>
+							<span class="field-hint">Encrypted HTTP-only session cookie</span>
+						</span>
+						<input
+							class="toggle-switch"
+							type="checkbox"
+							name="remember_me"
+							value="true"
+							checked?={ props.RememberMe }
+						/>
+					</label>
+
+					<button
+						type="submit"
+						:disabled="submitting"
+						class="btn btn-primary btn-full"
+						style="margin-top: 2px;"
+					>
+						<span x-show="!submitting">Sign in &amp; Continue</span>
+						<span x-show="submitting" x-cloak>Verifying with scoring.rs…</span>
+					</button>
+				</form>
+
+				<div class="mt-4 pt-3.5 border-t text-xs flex items-start gap-2" style="border-color: var(--border-hairline); color: var(--ink-muted);">
+					<svg class="h-4 w-4 shrink-0 mt-0.5" style="color: var(--accent-emerald);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+					</svg>
+					<span>
+						Verified live against scoring.rs using AES-256-GCM encrypted cookies. Passwords are never persisted to SQLite.
+					</span>
+				</div>
+			</div>
+		</div>
+	}
+}

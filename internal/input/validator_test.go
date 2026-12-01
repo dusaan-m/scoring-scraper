@@ -110,6 +110,18 @@ func TestValidateColumnMappingOverrides(t *testing.T) {
 	if result.IsValid || len(result.Errors) == 0 {
 		t.Errorf("invalid override result = %#v, want IsValid false and an error", result)
 	}
+
+	explicitMBOnly := Validate(table, ColumnMapping{MBColumn: "RegBroj", NazivColumn: "", Explicit: true})
+	if !explicitMBOnly.IsValid {
+		t.Fatalf("Validate(explicit MB only) invalid: errors=%q", explicitMBOnly.Errors)
+	}
+	if explicitMBOnly.MBColumn != "RegBroj" || explicitMBOnly.NazivColumn != "" || explicitMBOnly.IdentifierStrategy != "mb" {
+		t.Errorf("explicit MB-only mapping = (%q, %q, %q), want (RegBroj, '', mb)",
+			explicitMBOnly.MBColumn, explicitMBOnly.NazivColumn, explicitMBOnly.IdentifierStrategy)
+	}
+	if explicitMBOnly.Companies[0].MB != "00006666" || explicitMBOnly.Companies[0].Naziv != "" {
+		t.Errorf("explicit MB-only company = %#v, want empty Naziv", explicitMBOnly.Companies[0])
+	}
 }
 
 func TestDeduplicateGroupsCanonicalIdentifiersInOrder(t *testing.T) {

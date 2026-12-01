@@ -69,6 +69,21 @@ func (s *Store) GetPreset(ctx context.Context, id, ownerUsername string) (*domai
 	return preset, nil
 }
 
+// GetPresetByID retrieves a preset by its ID regardless of owner.
+func (s *Store) GetPresetByID(ctx context.Context, id string) (*domain.Preset, error) {
+	preset, err := scanPreset(s.db.QueryRowContext(ctx,
+		`SELECT `+presetColumns+` FROM user_presets WHERE id = ?`,
+		id,
+	))
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get preset by id: %w", err)
+	}
+	return preset, nil
+}
+
 func (s *Store) ListPresetsByOwner(ctx context.Context, ownerUsername string) ([]domain.Preset, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+presetColumns+` FROM user_presets WHERE owner_username = ? ORDER BY created_at DESC`,

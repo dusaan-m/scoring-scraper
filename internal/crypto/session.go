@@ -31,7 +31,6 @@ var (
 type SessionPayload struct {
 	Username  string
 	Password  string
-	Email     string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
 }
@@ -41,7 +40,6 @@ func (p SessionPayload) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("username", p.Username),
 		slog.String("password", "[REDACTED]"),
-		slog.String("email", p.Email),
 		slog.Time("issued_at", p.IssuedAt),
 		slog.Time("expires_at", p.ExpiresAt),
 	)

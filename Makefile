@@ -1,13 +1,21 @@
-.PHONY: dev templ tailwind test test-race vet build build-linux clean docker
+TEMPL := $(shell command -v templ || echo "mise x -- templ")
+TAILWIND := $(shell command -v tailwindcss || echo "./bin/tailwindcss")
+
+.PHONY: dev templ tailwind tailwind-build assets test test-race vet build build-linux clean docker
 
 dev:
 	go run ./cmd/server
 
 templ:
-	templ generate
+	$(TEMPL) generate
 
 tailwind:
-	tailwindcss -i ./internal/web/assets/css/input.css -o ./internal/web/assets/css/output.css --watch
+	$(TAILWIND) -i ./internal/web/assets/css/input.css -o ./internal/web/assets/css/output.css --watch
+
+tailwind-build:
+	$(TAILWIND) -i ./internal/web/assets/css/input.css -o ./internal/web/assets/css/output.css --minify
+
+assets: templ tailwind-build
 
 test:
 	go test ./...

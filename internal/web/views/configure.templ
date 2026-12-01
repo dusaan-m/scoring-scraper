@@ -1,0 +1,768 @@
+package views
+
+import (
+	"fmt"
+	"strings"
+	"github.com/dusaan-m/scoring-scraper/internal/domain"
+)
+
+templ ValidationPreview(props ValidationPreviewProps) {
+	<section
+		id="validation-preview"
+		data-sheet={ props.Result.SelectedSheet }
+		data-mb={ props.Result.MBColumn }
+		data-naziv={ props.Result.NazivColumn }
+		x-init="window.dispatchEvent(new CustomEvent('validation-updated', { detail: { sheet: $el.dataset.sheet, mb_column: $el.dataset.mb, naziv_column: $el.dataset.naziv } }))"
+		class="card stack"
+	>
+		<div class="card-header" style="margin-bottom: 0;">
+			<div class="min-w-0 flex-1">
+				<div class="flex items-center gap-2 flex-wrap">
+					<h2 class="card-title">Validation &amp; Preview</h2>
+					if props.Filename != "" {
+						<span class="code-pill">{ props.Filename }</span>
+					}
+					if props.Result.Encoding != "" {
+						<span class="code-pill">
+							{ props.Result.Encoding }
+							if props.Result.Separator != "" {
+								if props.Result.Separator == "\t" {
+									{ " · TAB" }
+								} else {
+									{ fmt.Sprintf(" · %q", props.Result.Separator) }
+								}
+							}
+						</span>
+					}
+				</div>
+				<p class="card-subtitle">
+					Verify detected columns, duplicates, and sample rows before launching the scrape.
+				</p>
+			</div>
+			if props.Result.IsValid {
+				<span class="chip chip-emerald">
+					<span class="chip-dot" aria-hidden="true"></span>
+					<span>Ready</span>
+				</span>
+			} else {
+				<span class="chip chip-red">
+					<span class="chip-dot" aria-hidden="true"></span>
+					<span>Issues found</span>
+				</span>
+			}
+		</div>
+
+		<!-- Validation Summary Metrics -->
+		<div class="stat-grid tabular-nums">
+			<div class="stat-box">
+				<div class="stat-label">Total rows</div>
+				<div class="stat-value">{ fmt.Sprintf("%d", props.Result.TotalRows) }</div>
+			</div>
+			<div class="stat-box">
+				<div class="stat-label">Valid rows</div>
+				<div class="stat-value is-emerald">{ fmt.Sprintf("%d", props.Result.ValidRows) }</div>
+			</div>
+			<div class="stat-box">
+				<div class="stat-label">Unique to scrape</div>
+				<div class="stat-value is-blue">{ fmt.Sprintf("%d", props.Result.UniqueCompanies) }</div>
+			</div>
+			if props.Result.DuplicateCount > 0 {
+				<div class="stat-box">
+					<div class="stat-label">Duplicates</div>
+					<div class="stat-value is-amber">{ fmt.Sprintf("%d", props.Result.DuplicateCount) }</div>
+				</div>
+			}
+			if props.Result.InvalidRows > 0 {
+				<div class="stat-box">
+					<div class="stat-label">Invalid rows</div>
+					<div class="stat-value is-red">{ fmt.Sprintf("%d", props.Result.InvalidRows) }</div>
+				</div>
+			}
+		</div>
+
+		<!-- Errors & Warnings -->
+		for _, errMsg := range props.Result.Errors {
+			@ErrorAlert(errMsg)
+		}
+		if len(props.Result.Warnings) > 0 {
+			<div class="alert alert-amber space-y-1 text-xs">
+				<div class="alert-title">Validation notices</div>
+				for _, w := range props.Result.Warnings {
+					<div>&bull; { w }</div>
+				}
+			</div>
+		}
+
+		<!-- Sheet Selector & Column Remap Controls -->
+		<form
+			id="remap-controls"
+			hx-post="/workspace/remap"
+			hx-target="#validation-preview"
+			hx-swap="outerHTML"
+			hx-trigger="change"
+			class="inset-panel grid grid-cols-1 sm:grid-cols-3 gap-3"
+		>
+			<input type="hidden" name="_csrf" value={ props.CSRFToken }/>
+			<input type="hidden" name="upload_id" value={ props.UploadID }/>
+			<input type="hidden" name="prev_sheet" value={ props.Result.SelectedSheet }/>
+			<input type="hidden" name="currency" :value="currency"/>
+			<input type="hidden" name="force_fresh" :value="forceFresh ? 'true' : 'false'"/>
+			<template x-for="cat in selectedCategories" :key="'remap-' + cat">
+				<input type="hidden" name="categories" :value="cat"/>
+			</template>
+
+			if len(props.Result.SheetNames) > 1 {
+				<div class="field">
+					<label for="remap-sheet-select" class="text-xs">Excel worksheet</label>
+					<select id="remap-sheet-select" name="sheet" class="input-compact">
+						for _, s := range props.Result.SheetNames {
+							<option value={ s } selected?={ s == props.Result.SelectedSheet }>{ s }</option>
+						}
+					</select>
+				</div>
+			} else {
+				<input type="hidden" name="sheet" value={ props.Result.SelectedSheet }/>
+			}
+
+			<div class="field">
+				<label for="remap-mb-select" class="text-xs">MB column (Primary ID)</label>
+				<select id="remap-mb-select" name="mb_column" class="input-compact">
+					<option value="" selected?={ props.Result.MBColumn == "" }>(None)</option>
+					for _, h := range props.Result.Headers {
+						<option value={ h } selected?={ h == props.Result.MBColumn }>{ h }</option>
+					}
+				</select>
+			</div>
+
+			<div class="field">
+				<label for="remap-naziv-select" class="text-xs">Naziv column (Name / Fallback)</label>
+				<select id="remap-naziv-select" name="naziv_column" class="input-compact">
+					<option value="" selected?={ props.Result.NazivColumn == "" }>(None)</option>
+					for _, h := range props.Result.Headers {
+						<option value={ h } selected?={ h == props.Result.NazivColumn }>{ h }</option>
+					}
+				</select>
+			</div>
+		</form>
+
+		<!-- First 5 Rows Preview -->
+		if len(props.Result.PreviewRows) > 0 {
+			<div class="data-table-wrap custom-scrollbar">
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th>#</th>
+							<th>MB</th>
+							<th>Naziv</th>
+							<th>Lookup Key</th>
+							for _, h := range props.Result.Headers {
+								if h != props.Result.MBColumn && h != props.Result.NazivColumn {
+									<th>{ h }</th>
+								}
+							}
+							<th>Status</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range props.Result.PreviewRows {
+							<tr>
+								<td class="tabular-nums" style="color: var(--ink-muted);">{ fmt.Sprintf("%d", row.RowIndex) }</td>
+								<td class="font-mono whitespace-nowrap">
+									if row.MB != "" {
+										{ row.MB }
+									} else {
+										<span style="color: var(--ink-muted);">-</span>
+									}
+								</td>
+								<td class="max-w-xs truncate">
+									if row.Naziv != "" {
+										{ row.Naziv }
+									} else {
+										<span style="color: var(--ink-muted);">-</span>
+									}
+								</td>
+								<td class="whitespace-nowrap">
+									if row.IdentifierType == "mb" && row.PrimaryIdentifier != "" {
+										<span class="code-pill">MB: { row.PrimaryIdentifier }</span>
+									} else if row.PrimaryIdentifier != "" {
+										<span class="chip chip-neutral">Naziv</span>
+									} else {
+										<span style="color: var(--ink-muted);">-</span>
+									}
+								</td>
+								for _, h := range props.Result.Headers {
+									if h != props.Result.MBColumn && h != props.Result.NazivColumn {
+										<td class="max-w-[160px] truncate" style="color: var(--ink-secondary);">
+											{ PreviewCellValue(row.OriginalRow, h) }
+										</td>
+									}
+								}
+								<td class="whitespace-nowrap">
+									if row.Valid {
+										<span class="chip chip-emerald">
+											<span class="chip-dot" aria-hidden="true"></span>
+											<span>Ready</span>
+										</span>
+									} else {
+										<span class="chip chip-red">
+											<span class="chip-dot" aria-hidden="true"></span>
+											<span>{ row.Error }</span>
+										</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+templ PresetBar(props PresetBarProps) {
+	<div id="preset-bar" class="stack" style="gap: 10px;">
+		<div class="flex flex-wrap items-center gap-1.5">
+			for _, preset := range props.BuiltInPresets {
+				<button
+					type="button"
+					data-preset={ PresetJSON(preset) }
+					@click="applyPresetFromButton($el)"
+					:class="{ 'is-active': isPresetActive($el.dataset.preset ? JSON.parse($el.dataset.preset) : null) }"
+					class="pill-btn"
+				>
+					<span>{ preset.Name }</span>
+					<span class="pill-count">{ fmt.Sprintf("%d", len(preset.Categories)) }</span>
+				</button>
+			}
+		</div>
+
+		if len(props.UserPresets) > 0 {
+			<div class="flex flex-wrap items-center gap-1.5 pt-1">
+				<span class="section-title mr-1">Saved</span>
+				for _, preset := range props.UserPresets {
+					<div
+						data-preset={ PresetJSON(preset) }
+						:class="{ 'is-active': isPresetActive($el.dataset.preset ? JSON.parse($el.dataset.preset) : null) }"
+						class="pill-group"
+					>
+						<button
+							type="button"
+							data-preset={ PresetJSON(preset) }
+							@click="applyPresetFromButton($el)"
+							class="pill-group-main"
+						>
+							<span>{ preset.Name }</span>
+							<span class="pill-count">({ preset.Currency })</span>
+						</button>
+						<button
+							type="button"
+							hx-delete={ "/presets/" + preset.ID + "?upload_id=" + props.UploadID }
+							hx-target="#preset-bar"
+							hx-swap="outerHTML"
+							aria-label={ "Delete preset " + preset.Name }
+							title="Delete saved preset"
+							class="pill-group-remove"
+						>
+							&#x2715;
+						</button>
+					</div>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ etaBannerInner(est ETAEstimate) {
+	<div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+		<div class="flex items-center gap-1.5">
+			<span style="color: var(--ink-secondary);">Unique companies:</span>
+			<span class="font-semibold tabular-nums" style="color: var(--ink-primary);">{ fmt.Sprintf("%d", est.UniqueCompanies) }</span>
+		</div>
+		<div class="flex items-center gap-1.5">
+			<span class="chip-dot" style="color: var(--accent-emerald);" aria-hidden="true"></span>
+			<span style="color: var(--ink-secondary);">Cache hits:</span>
+			<span class="font-semibold tabular-nums" style="color: var(--accent-emerald);">{ fmt.Sprintf("%d", est.CacheHits) }</span>
+		</div>
+		<div class="flex items-center gap-1.5">
+			<span class="chip-dot" style="color: var(--accent-blue);" aria-hidden="true"></span>
+			<span style="color: var(--ink-secondary);">Live fetches:</span>
+			<span class="font-semibold tabular-nums" style="color: var(--accent-blue);">{ fmt.Sprintf("%d", est.LiveFetches) }</span>
+		</div>
+		<div class="flex items-center gap-1.5">
+			<span style="color: var(--ink-secondary);">Endpoints:</span>
+			<span class="font-medium" style="color: var(--ink-primary);">
+				if len(est.Endpoints) > 0 {
+					{ strings.Join(est.Endpoints, " + ") }
+				} else {
+					Skraceni
+				}
+			</span>
+		</div>
+		<div class="flex items-center gap-1.5">
+			<span style="color: var(--ink-secondary);">Workers:</span>
+			<span class="font-medium tabular-nums" style="color: var(--ink-primary);">{ fmt.Sprintf("%d", est.Workers) }</span>
+		</div>
+	</div>
+	<div class="flex items-center gap-2 shrink-0">
+		<span class="text-xs" style="color: var(--ink-secondary);">Estimated duration:</span>
+		<span class="chip chip-blue tabular-nums font-semibold">
+			{ est.EstimatedDisplay }
+		</span>
+	</div>
+}
+
+templ ETABanner(est ETAEstimate) {
+	<div
+		id="eta-banner"
+		class="inset-panel flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+	>
+		@etaBannerInner(est)
+	</div>
+}
+
+templ ETABannerOOB(est ETAEstimate) {
+	<div
+		id="eta-banner"
+		hx-swap-oob="outerHTML"
+		class="inset-panel flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+	>
+		@etaBannerInner(est)
+	</div>
+}
+
+templ ConfigureSection(props ConfigureProps) {
+	<div x-data="scrapeConfigurator('configure-init-data')" class="stack">
+		@templ.JSONScript("configure-init-data", props.InitData)
+
+		@ValidationPreview(props.Validation)
+
+		<!-- Presets, Currency & Years Card -->
+		<section class="card stack" aria-labelledby="scope-heading">
+			<div class="card-header" style="margin-bottom: 0;">
+				<div>
+					<h2 id="scope-heading" class="card-title">Presets &amp; Scope</h2>
+					<p class="card-subtitle">Load a preset template or configure target currency and financial reporting years.</p>
+				</div>
+				<button
+					type="button"
+					@click="openSavePresetModal()"
+					class="btn btn-secondary btn-compact"
+				>
+					+ Save as preset
+				</button>
+			</div>
+
+			@PresetBar(props.Presets)
+
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2 border-t" style="border-color: var(--border-hairline);">
+				<!-- Currency Selector -->
+				<div class="lg:col-span-4 field">
+					<span class="section-title">Currency</span>
+					<div class="segmented segmented-full" role="group" aria-label="Reporting currency">
+						for _, curr := range []string{domain.CurrencyEUR, domain.CurrencyRSD, domain.CurrencyUSD} {
+							<button
+								type="button"
+								@click={ fmt.Sprintf("setCurrency('%s')", curr) }
+								:class={ fmt.Sprintf("{ 'is-active': currency === '%s' }", curr) }
+								class="segmented-btn"
+							>
+								{ curr }
+							</button>
+						}
+					</div>
+					<span class="field-hint">
+						Mapped to scoring.rs <span class="code-pill">sifraKursa</span> (EUR 978, RSD 941, USD 840).
+					</span>
+				</div>
+
+				<!-- Year Picker -->
+				<div class="lg:col-span-8 field">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<span class="section-title">
+							Years (<span x-text="selectedYears.length"></span> selected)
+						</span>
+						<div class="flex flex-wrap items-center gap-1">
+							<button type="button" @click="setLastYears(3)" class="pill-btn">3Y</button>
+							<button type="button" @click="setLastYears(5)" class="pill-btn">5Y</button>
+							<button type="button" @click="setLastYears(10)" class="pill-btn">10Y</button>
+							<button type="button" @click="setLastYears(20)" class="pill-btn">20Y</button>
+							<button type="button" @click="selectAllYears()" class="pill-btn">All</button>
+							<button type="button" @click="clearYears()" class="btn btn-ghost btn-compact" style="min-height: 30px;">Clear</button>
+						</div>
+					</div>
+					<div class="flex flex-wrap gap-1.5">
+						<template x-for="year in availableYears" :key="year">
+							<button
+								type="button"
+								@click="toggleYear(year)"
+								:class="{ 'is-active': hasYear(year) }"
+								class="pill-btn tabular-nums"
+								x-text="year"
+							></button>
+						</template>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- Metrics & Governance Selection Card -->
+		<section class="card stack" aria-labelledby="metrics-heading">
+			<div class="card-header" style="margin-bottom: 0;">
+				<div class="min-w-0 flex-1">
+					<div class="flex items-center gap-2 flex-wrap">
+						<h2 id="metrics-heading" class="card-title">Metrics &amp; Governance</h2>
+						<span class="chip chip-neutral tabular-nums" x-text="selectedCategories.length + ' selected'"></span>
+					</div>
+					<p class="card-subtitle">
+						Hover any metric for its English definition. Selecting <span class="code-pill">kompletni2021</span> or <span class="code-pill">network</span> fetches those endpoints in parallel.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+					<div class="input-action-row flex-1 sm:flex-initial" style="min-width: 220px;">
+						<input
+							type="search"
+							x-model="metricSearch"
+							placeholder="Search Serbian or English metrics..."
+							class="input-compact"
+						/>
+						<button
+							type="button"
+							x-show="metricSearch.trim() !== ''"
+							x-cloak
+							@click="metricSearch = ''"
+							class="btn btn-ghost btn-compact"
+							aria-label="Clear metric search"
+						>
+							Clear
+						</button>
+					</div>
+					<button
+						type="button"
+						@click="selectedOnly = !selectedOnly"
+						:class="{ 'is-active': selectedOnly }"
+						class="pill-btn"
+					>
+						Selected only
+					</button>
+					<button
+						type="button"
+						x-show="selectedCategories.length > 0"
+						x-cloak
+						@click="clearCategories()"
+						class="btn btn-danger-ghost btn-compact"
+					>
+						Clear all
+					</button>
+				</div>
+			</div>
+
+			<!-- Selected Metrics Tray (capped to 12 tags unless expanded) -->
+			<div x-show="selectedCategories.length > 0" class="inset-panel flex flex-wrap items-center gap-1.5" style="padding: 10px 12px;">
+				<template x-for="key in visibleSelectedCategories()" :key="'tag-' + key">
+					<span
+						:title="metricInfo(key).english_name + (metricInfo(key).tooltip ? ' — ' + metricInfo(key).tooltip : '')"
+						class="pill-group"
+					>
+						<span class="px-2 py-0.5 text-xs font-medium" style="color: var(--ink-primary);" x-text="key"></span>
+						<button
+							type="button"
+							@click="removeCategory(key)"
+							class="pill-group-remove"
+							style="min-height: 24px; padding: 0 6px;"
+							:aria-label="'Remove ' + key"
+						>
+							&#x2715;
+						</button>
+					</span>
+				</template>
+				<template x-if="selectedCategories.length > 12">
+					<button
+						type="button"
+						@click="showAllSelectedTags = !showAllSelectedTags"
+						class="pill-btn"
+						style="min-height: 26px; font-size: 0.74rem;"
+						x-text="showAllSelectedTags ? 'Show less' : '+' + (selectedCategories.length - 12) + ' more'"
+					></button>
+				</template>
+			</div>
+
+			<!-- Group Tabs -->
+			<div x-show="!metricSearch.trim() && !selectedOnly" class="flex flex-wrap gap-1.5">
+				<template x-for="group in groups" :key="'tab-' + group.name">
+					<button
+						type="button"
+						@click="activeGroup = group.name"
+						:class="{ 'is-active': activeGroup === group.name }"
+						class="pill-btn"
+					>
+						<span x-text="group.name"></span>
+						<span
+							x-show="groupSelectedCount(group.name) > 0"
+							class="pill-count"
+							x-text="'(' + groupSelectedCount(group.name) + ')'"
+						></span>
+					</button>
+				</template>
+			</div>
+
+			<!-- Metrics Grid -->
+			<div class="stack" style="gap: 12px;">
+				<template x-for="group in groups" :key="'panel-' + group.name">
+					<div
+						x-show="(metricSearch.trim() || selectedOnly) ? filteredMetrics(group).length > 0 : activeGroup === group.name"
+						class="inset-panel stack"
+						style="gap: 10px;"
+					>
+						<div class="flex items-center justify-between gap-2">
+							<h3 class="section-title" x-text="group.name"></h3>
+							<div class="flex items-center gap-2 text-xs">
+								<button type="button" @click="selectGroupAll(group.name)" class="btn btn-ghost btn-compact" style="min-height: 26px; padding: 0 8px;">Select all</button>
+								<button type="button" @click="clearGroup(group.name)" class="btn btn-ghost btn-compact" style="min-height: 26px; padding: 0 8px;">Clear</button>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+							<template x-for="m in filteredMetrics(group)" :key="m.key">
+								<label
+									:title="m.english_name + (m.tooltip ? ' — ' + m.tooltip : '')"
+									:class="{ 'is-selected': hasCategory(m.key) }"
+									class="metric-card group relative"
+								>
+									<input
+										type="checkbox"
+										:checked="hasCategory(m.key)"
+										@change="toggleCategory(m.key)"
+										class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
+									/>
+									<div class="min-w-0 flex-1">
+										<div class="flex items-center justify-between gap-1.5">
+											<span class="text-xs font-medium leading-snug" style="color: var(--ink-primary);" x-text="m.key"></span>
+											<template x-if="m.source !== 'skraceni'">
+												<span
+													class="code-pill shrink-0"
+													style="font-size: 0.68rem;"
+													x-text="m.source"
+												></span>
+											</template>
+										</div>
+										<div class="text-[11px] truncate mt-0.5" style="color: var(--ink-secondary);" x-text="m.english_name"></div>
+									</div>
+								</label>
+							</template>
+						</div>
+					</div>
+				</template>
+
+				<div x-show="(metricSearch.trim() || selectedOnly) && totalSearchMatches() === 0" x-cloak class="empty-state inset-panel">
+					<strong x-text="selectedOnly && !metricSearch.trim() ? 'No metrics selected yet' : 'No matching metrics'"></strong>
+					<span x-show="metricSearch.trim()">No metrics match "<span x-text="metricSearch"></span>".</span>
+					<div class="mt-3">
+						<button type="button" @click="metricSearch = ''; selectedOnly = false" class="btn btn-secondary btn-compact">
+							Reset filters
+						</button>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- Options & Delivery Card -->
+		<section class="card stack" aria-labelledby="options-heading">
+			<div class="card-header" style="margin-bottom: 0;">
+				<div>
+					<h2 id="options-heading" class="card-title">Options &amp; Delivery</h2>
+					<p class="card-subtitle">Configure workbook enrichment, analytical computations, cache behavior, and email delivery.</p>
+				</div>
+				if !props.SMTPConfigured {
+					<span class="chip chip-neutral">SMTP unconfigured</span>
+				}
+			</div>
+
+			<div>
+				<label class="toggle-row">
+					<span class="toggle-copy">
+						<span class="toggle-title">Enrich original file</span>
+						<span class="field-hint">Preserve all extra columns from your input (PIB, municipality, activity code, etc.) alongside scraped metrics.</span>
+					</span>
+					<input type="checkbox" class="toggle-switch" x-model="enrichOriginal"/>
+				</label>
+
+				<label class="toggle-row">
+					<span class="toggle-copy">
+						<span class="toggle-title">Derived analytical metrics</span>
+						<span class="field-hint">Compute YoY growth %, Revenue/EBITDA CAGR, multi-year averages, and anomaly flags when 2+ years are selected.</span>
+					</span>
+					<input type="checkbox" class="toggle-switch" x-model="includeDerived" @change="includeDerivedTouched = true"/>
+				</label>
+
+				<label class="toggle-row">
+					<span class="toggle-copy">
+						<span class="toggle-title">Force fresh scrape (bypass cache)</span>
+						<span class="field-hint">Ignore cached SQLite records and fetch live data from scoring.rs for every company.</span>
+					</span>
+					<input type="checkbox" class="toggle-switch" x-model="forceFresh" @change="scheduleETA()"/>
+				</label>
+
+				<label class="toggle-row">
+					<span class="toggle-copy">
+						<span class="toggle-title">Email notification with Excel workbook</span>
+						<span class="field-hint">Attach the exported multi-sheet Excel workbook when the job finishes.</span>
+					</span>
+					<input type="checkbox" class="toggle-switch" x-model="emailEnabled"/>
+				</label>
+
+				<div x-show="emailEnabled" x-cloak class="inset-panel stack mt-2" style="gap: 10px;">
+					<div class="field">
+						<label for="email-recipients-input" class="text-xs">Recipient email(s) (comma-separated)</label>
+						<input
+							id="email-recipients-input"
+							type="text"
+							x-model="emailRecipients"
+							placeholder="analyst@example.com, team@example.com"
+							class="input-compact"
+						/>
+					</div>
+					<div class="flex flex-wrap gap-4 text-xs" style="color: var(--ink-secondary);">
+						<label class="inline-flex items-center gap-1.5 cursor-pointer">
+							<input type="checkbox" x-model="emailOnSuccess" class="h-3.5 w-3.5"/>
+							<span>On completion</span>
+						</label>
+						<label class="inline-flex items-center gap-1.5 cursor-pointer">
+							<input type="checkbox" x-model="emailOnFailure" class="h-3.5 w-3.5"/>
+							<span>On failure</span>
+						</label>
+						<label class="inline-flex items-center gap-1.5 cursor-pointer">
+							<input type="checkbox" x-model="emailOnCancel" class="h-3.5 w-3.5"/>
+							<span>On cancellation</span>
+						</label>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- Estimate & Launch Card -->
+		<section class="card stack" aria-labelledby="launch-heading">
+			<div class="card-header" style="margin-bottom: 0;">
+				<div>
+					<h2 id="launch-heading" class="card-title">Estimate &amp; Launch</h2>
+					<p class="card-subtitle">Cache-aware runtime estimate based on your selected companies and metrics.</p>
+				</div>
+			</div>
+
+			@ETABanner(props.ETA)
+
+			<div id="job-submit-error"></div>
+
+			<form
+				method="post"
+				action="/jobs"
+				hx-post="/jobs"
+				hx-target="#job-submit-error"
+				hx-swap="innerHTML"
+				hx-indicator="#start-job-spinner"
+				class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+			>
+				<input type="hidden" name="_csrf" value={ props.CSRFToken }/>
+				<input type="hidden" name="upload_id" :value="uploadID"/>
+				<input type="hidden" name="sheet" :value="sheet"/>
+				<input type="hidden" name="mb_column" :value="mbColumn"/>
+				<input type="hidden" name="naziv_column" :value="nazivColumn"/>
+				<input type="hidden" name="currency" :value="currency"/>
+				<input type="hidden" name="enrich_original" :value="enrichOriginal ? 'true' : 'false'"/>
+				<input type="hidden" name="include_derived" :value="includeDerived ? 'true' : 'false'"/>
+				<input type="hidden" name="force_fresh" :value="forceFresh ? 'true' : 'false'"/>
+				<input type="hidden" name="email_enabled" :value="emailEnabled ? 'true' : 'false'"/>
+				<input type="hidden" name="email_recipients" :value="emailRecipients"/>
+				<input type="hidden" name="email_on_success" :value="emailOnSuccess ? 'true' : 'false'"/>
+				<input type="hidden" name="email_on_failure" :value="emailOnFailure ? 'true' : 'false'"/>
+				<input type="hidden" name="email_on_cancel" :value="emailOnCancel ? 'true' : 'false'"/>
+				<template x-for="y in selectedYears" :key="'sub-y-' + y">
+					<input type="hidden" name="years" :value="y"/>
+				</template>
+				<template x-for="c in selectedCategories" :key="'sub-c-' + c">
+					<input type="hidden" name="categories" :value="c"/>
+				</template>
+
+				<div class="text-xs" style="color: var(--ink-secondary);">
+					<span x-show="selectedYears.length === 0 || selectedCategories.length === 0" style="color: var(--accent-amber); font-weight: 500;">
+						Select at least 1 year and 1 metric category to start the job.
+					</span>
+					<span x-show="selectedYears.length > 0 && selectedCategories.length > 0">
+						Ready to scrape <strong style="color: var(--ink-primary);" x-text="selectedCategories.length"></strong> metric(s) across
+						<strong style="color: var(--ink-primary);" x-text="selectedYears.length"></strong> year(s) in
+						<strong style="color: var(--ink-primary);" x-text="currency"></strong>.
+					</span>
+				</div>
+
+				<button
+					type="submit"
+					:disabled="selectedYears.length === 0 || selectedCategories.length === 0"
+					class="btn btn-primary"
+				>
+					<span>Start Scrape Job</span>
+					<span id="start-job-spinner" class="htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+				</button>
+			</form>
+		</section>
+
+		<!-- Save Preset Modal -->
+		<div
+			x-show="savePresetOpen"
+			x-cloak
+			class="modal-backdrop"
+			@keydown.escape.window="savePresetOpen = false"
+		>
+			<div
+				@click.outside="savePresetOpen = false"
+				class="card modal-panel stack"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="save-preset-title"
+			>
+				<div class="card-header" style="margin-bottom: 0; padding-bottom: 12px;">
+					<h3 id="save-preset-title" class="card-title">Save Current as Preset</h3>
+					<button type="button" @click="savePresetOpen = false" class="btn btn-ghost btn-compact btn-icon" aria-label="Close modal">&#x2715;</button>
+				</div>
+				<form
+					hx-post="/presets"
+					hx-target="#preset-bar"
+					hx-swap="outerHTML"
+					@htmx:after-request="if ($event.detail.successful) { savePresetOpen = false; presetName = ''; }"
+					class="stack"
+				>
+					<input type="hidden" name="_csrf" value={ props.CSRFToken }/>
+					<input type="hidden" name="upload_id" :value="uploadID"/>
+					<input type="hidden" name="currency" :value="currency"/>
+					<input type="hidden" name="enrich_original" :value="enrichOriginal ? 'true' : 'false'"/>
+					<input type="hidden" name="include_derived" :value="includeDerived ? 'true' : 'false'"/>
+					<template x-for="y in selectedYears" :key="'pr-y-' + y">
+						<input type="hidden" name="years" :value="y"/>
+					</template>
+					<template x-for="c in selectedCategories" :key="'pr-c-' + c">
+						<input type="hidden" name="categories" :value="c"/>
+					</template>
+
+					<div class="field">
+						<label for="preset-name-input">Preset name</label>
+						<input
+							id="preset-name-input"
+							type="text"
+							name="name"
+							x-model="presetName"
+							required
+							maxlength="80"
+							placeholder="e.g. Hospitality M&A 5Y"
+						/>
+						<span class="field-hint">
+							Saves <span x-text="currency"></span>, <span x-text="selectedYears.length"></span> year(s), <span x-text="selectedCategories.length"></span> metric(s), and Enrich/Derived toggles.
+						</span>
+					</div>
+
+					<div class="actions-end">
+						<button type="button" @click="savePresetOpen = false" class="btn btn-secondary btn-compact">Cancel</button>
+						<button type="submit" class="btn btn-primary btn-compact">Save Preset</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+}

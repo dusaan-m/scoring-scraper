@@ -13,6 +13,7 @@ import (
 type ColumnMapping struct {
 	MBColumn    string
 	NazivColumn string
+	Explicit    bool
 }
 
 // PreviewRow contains the validation outcome for one source data row.
@@ -167,12 +168,14 @@ func Validate(table *TabularData, mapping ColumnMapping) *ValidationResult {
 		nazivColumn = ""
 	}
 
-	detectedMB, detectedNaziv := DetectColumns(table.Headers)
-	if mapping.MBColumn == "" {
-		mbColumn = detectedMB
-	}
-	if mapping.NazivColumn == "" {
-		nazivColumn = detectedNaziv
+	if !mapping.Explicit {
+		detectedMB, detectedNaziv := DetectColumns(table.Headers)
+		if mapping.MBColumn == "" {
+			mbColumn = detectedMB
+		}
+		if mapping.NazivColumn == "" {
+			nazivColumn = detectedNaziv
+		}
 	}
 	if mbColumn != "" && mbColumn == nazivColumn {
 		result.Errors = append(result.Errors, fmt.Sprintf("MB and Naziv columns cannot both use %q", mbColumn))

@@ -1,0 +1,405 @@
+package views
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+)
+
+func explorerBaseQueryURL(props ExplorerProps, statusFilter, sortBy, sortDir string, page int) string {
+	vals := url.Values{}
+	if props.Query != "" {
+		vals.Set("q", props.Query)
+	}
+	if statusFilter != "" {
+		vals.Set("status", statusFilter)
+	}
+	if props.SelectedYear != "" {
+		vals.Set("year", props.SelectedYear)
+	}
+	if sortBy != "" {
+		vals.Set("sort", sortBy)
+	}
+	if sortDir != "" {
+		vals.Set("dir", sortDir)
+	}
+	if page > 1 {
+		vals.Set("page", fmt.Sprintf("%d", page))
+	}
+	encoded := vals.Encode()
+	base := fmt.Sprintf("/jobs/%s/explorer", props.JobID)
+	if encoded != "" {
+		return base + "?" + encoded
+	}
+	return base
+}
+
+func explorerStatusPillClass(current, target string) string {
+	if current == target {
+		return "pill-btn is-active"
+	}
+	return "pill-btn"
+}
+
+templ ExplorerPartial(props ExplorerProps) {
+	<div class="stack">
+		<!-- Filter Bar -->
+		<form
+			id="explorer-filters"
+			hx-get={ "/jobs/" + props.JobID + "/explorer" }
+			hx-target="#explorer-container"
+			hx-swap="innerHTML"
+			class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+		>
+			<input type="hidden" name="status" value={ props.StatusFilter }/>
+			<input type="hidden" name="sort" value={ props.SortBy }/>
+			<input type="hidden" name="dir" value={ props.SortDir }/>
+
+			<div class="flex flex-wrap items-center gap-1.5">
+				<button
+					type="button"
+					hx-get={ explorerBaseQueryURL(props, "", props.SortBy, props.SortDir, 1) }
+					hx-target="#explorer-container"
+					hx-swap="innerHTML"
+					class={ explorerStatusPillClass(props.StatusFilter, "") }
+				>
+					<span>All</span>
+					<span class="pill-count tabular-nums">{ fmt.Sprintf("%d", props.Counts.All) }</span>
+				</button>
+				<button
+					type="button"
+					hx-get={ explorerBaseQueryURL(props, "success", props.SortBy, props.SortDir, 1) }
+					hx-target="#explorer-container"
+					hx-swap="innerHTML"
+					class={ explorerStatusPillClass(props.StatusFilter, "success") }
+				>
+					<span>Success</span>
+					<span class="pill-count tabular-nums">{ fmt.Sprintf("%d", props.Counts.Success) }</span>
+				</button>
+				<button
+					type="button"
+					hx-get={ explorerBaseQueryURL(props, "no_data", props.SortBy, props.SortDir, 1) }
+					hx-target="#explorer-container"
+					hx-swap="innerHTML"
+					class={ explorerStatusPillClass(props.StatusFilter, "no_data") }
+				>
+					<span>No Data</span>
+					<span class="pill-count tabular-nums">{ fmt.Sprintf("%d", props.Counts.NoData) }</span>
+				</button>
+				<button
+					type="button"
+					hx-get={ explorerBaseQueryURL(props, "failed", props.SortBy, props.SortDir, 1) }
+					hx-target="#explorer-container"
+					hx-swap="innerHTML"
+					class={ explorerStatusPillClass(props.StatusFilter, "failed") }
+				>
+					<span>Failed</span>
+					<span class="pill-count tabular-nums">{ fmt.Sprintf("%d", props.Counts.Failed) }</span>
+				</button>
+				if props.Counts.Pending > 0 {
+					<button
+						type="button"
+						hx-get={ explorerBaseQueryURL(props, "pending", props.SortBy, props.SortDir, 1) }
+						hx-target="#explorer-container"
+						hx-swap="innerHTML"
+						class={ explorerStatusPillClass(props.StatusFilter, "pending") }
+					>
+						<span>Pending</span>
+						<span class="pill-count tabular-nums">{ fmt.Sprintf("%d", props.Counts.Pending) }</span>
+					</button>
+				}
+			</div>
+
+			<div class="flex flex-wrap items-center gap-2">
+				<input
+					type="search"
+					name="q"
+					value={ props.Query }
+					placeholder="Filter by MB or company name..."
+					hx-get={ "/jobs/" + props.JobID + "/explorer" }
+					hx-target="#explorer-container"
+					hx-swap="innerHTML"
+					hx-trigger="keyup changed delay:250ms, search"
+					hx-include="#explorer-filters"
+					class="input-compact w-full sm:w-56"
+				/>
+				if len(props.YearOptions) > 0 || props.AnalyticsAvailable {
+					<select
+						name="year"
+						hx-get={ "/jobs/" + props.JobID + "/explorer" }
+						hx-target="#explorer-container"
+						hx-swap="innerHTML"
+						hx-trigger="change"
+						hx-include="#explorer-filters"
+						aria-label="Year or View"
+						class="input-compact"
+						style="width: auto; min-width: 140px;"
+					>
+						for _, yr := range props.YearOptions {
+							<option value={ yr } selected?={ yr == props.SelectedYear }>{ "Year " + yr }</option>
+						}
+						if props.AnalyticsAvailable {
+							<option value="analytics" selected?={ props.SelectedYear == "analytics" }>Derived Analytics</option>
+						}
+					</select>
+				}
+			</div>
+		</form>
+
+		<!-- Data Table -->
+		if len(props.Rows) == 0 {
+			<div class="empty-state inset-panel">
+				<strong>No matching rows</strong>
+				<span>No scraped records match the current search or status filter.</span>
+				if props.Query != "" || props.StatusFilter != "" {
+					<div class="mt-3">
+						<button
+							type="button"
+							hx-get={ fmt.Sprintf("/jobs/%s/explorer?year=%s", props.JobID, url.QueryEscape(props.SelectedYear)) }
+							hx-target="#explorer-container"
+							hx-swap="innerHTML"
+							class="btn btn-secondary btn-compact"
+						>
+							Reset filters
+						</button>
+					</div>
+				}
+			</div>
+		} else {
+			<div class="data-table-wrap custom-scrollbar">
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th class="sticky-col">
+								<button
+									type="button"
+									hx-get={ explorerBaseQueryURL(props, props.StatusFilter, "mb", SortDirectionNext(props.SortBy, props.SortDir, "mb"), 1) }
+									hx-target="#explorer-container"
+									hx-swap="innerHTML"
+									class="inline-flex items-center gap-1 cursor-pointer"
+									style="background: transparent; border: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0;"
+								>
+									<span>MB</span>
+									if props.SortBy == "mb" {
+										<span>
+											if props.SortDir == "asc" {
+												&uarr;
+											} else {
+												&darr;
+											}
+										</span>
+									}
+								</button>
+							</th>
+							<th>
+								<button
+									type="button"
+									hx-get={ explorerBaseQueryURL(props, props.StatusFilter, "naziv", SortDirectionNext(props.SortBy, props.SortDir, "naziv"), 1) }
+									hx-target="#explorer-container"
+									hx-swap="innerHTML"
+									class="inline-flex items-center gap-1 cursor-pointer"
+									style="background: transparent; border: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0;"
+								>
+									<span>Naziv</span>
+									if props.SortBy == "naziv" {
+										<span>
+											if props.SortDir == "asc" {
+												&uarr;
+											} else {
+												&darr;
+											}
+										</span>
+									}
+								</button>
+							</th>
+							<th>
+								<button
+									type="button"
+									hx-get={ explorerBaseQueryURL(props, props.StatusFilter, "status", SortDirectionNext(props.SortBy, props.SortDir, "status"), 1) }
+									hx-target="#explorer-container"
+									hx-swap="innerHTML"
+									class="inline-flex items-center gap-1 cursor-pointer"
+									style="background: transparent; border: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0;"
+								>
+									<span>Status</span>
+									if props.SortBy == "status" {
+										<span>
+											if props.SortDir == "asc" {
+												&uarr;
+											} else {
+												&darr;
+											}
+										</span>
+									}
+								</button>
+							</th>
+							for _, col := range props.Columns {
+								<th
+									title={ col.Tooltip }
+									class={ templ.KV("num-col", col.Numeric) }
+								>
+									if col.SortKey != "" {
+										<button
+											type="button"
+											hx-get={ explorerBaseQueryURL(props, props.StatusFilter, col.SortKey, SortDirectionNext(props.SortBy, props.SortDir, col.SortKey), 1) }
+											hx-target="#explorer-container"
+											hx-swap="innerHTML"
+											class="inline-flex items-center gap-1 cursor-pointer"
+											style="background: transparent; border: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0;"
+										>
+											<span>{ col.Label }</span>
+											if props.SortBy == col.SortKey {
+												<span>
+													if props.SortDir == "asc" {
+														&uarr;
+													} else {
+														&darr;
+													}
+												</span>
+											}
+										</button>
+									} else {
+										<span>{ col.Label }</span>
+									}
+								</th>
+							}
+							if props.SelectedYear == "analytics" {
+								<th>Anomaly Flags</th>
+							}
+							<th>Errors / Warnings</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range props.Rows {
+							<tr>
+								<td class="sticky-col font-mono whitespace-nowrap">
+									if row.MB != "" {
+										<a
+											href={ templ.URL("/lookup?q=" + url.QueryEscape(row.MB) + "&currency=" + url.QueryEscape(props.Currency)) }
+										>
+											{ row.MB }
+										</a>
+									} else {
+										<span style="color: var(--ink-muted);">-</span>
+									}
+								</td>
+								<td class="max-w-[240px] truncate font-medium">
+									if row.Naziv != "" {
+										if row.MB != "" {
+											<a
+												href={ templ.URL("/lookup?q=" + url.QueryEscape(row.MB) + "&currency=" + url.QueryEscape(props.Currency)) }
+												style="color: var(--ink-primary);"
+												title={ row.Naziv }
+											>
+												{ row.Naziv }
+											</a>
+										} else {
+											<a
+												href={ templ.URL("/lookup?q=" + url.QueryEscape(row.Naziv) + "&currency=" + url.QueryEscape(props.Currency)) }
+												style="color: var(--ink-primary);"
+												title={ row.Naziv }
+											>
+												{ row.Naziv }
+											</a>
+										}
+									} else {
+										<span style="color: var(--ink-muted);">-</span>
+									}
+								</td>
+								<td class="whitespace-nowrap">
+									<div class="inline-flex items-center gap-1.5">
+										@ItemStatusBadge(row.Status)
+										if row.FromCache {
+											<span class="chip chip-emerald" style="padding: 2px 7px; font-size: 0.7rem;">
+												Cache
+											</span>
+										}
+									</div>
+								</td>
+								for idx, val := range row.Values {
+									{{ isNum := idx < len(props.Columns) && props.Columns[idx].Numeric }}
+									<td
+										class={ "whitespace-nowrap max-w-[240px] truncate", templ.KV("num-col", isNum), templ.KV("val-neg", isNum && IsNegativeDisplay(val)) }
+										title={ val }
+									>
+										if strings.TrimSpace(val) != "" {
+											{ val }
+										} else {
+											<span style="color: var(--ink-muted);">-</span>
+										}
+									</td>
+								}
+								if props.SelectedYear == "analytics" {
+									<td class="whitespace-nowrap">
+										if len(row.AnomalyFlags) == 0 {
+											<span style="color: var(--ink-muted);">-</span>
+										} else {
+											<div class="flex flex-wrap gap-1">
+												for _, flag := range row.AnomalyFlags {
+													<span class="chip chip-red" style="padding: 2px 7px; font-size: 0.7rem;">
+														{ flag }
+													</span>
+												}
+											</div>
+										}
+									</td>
+								}
+								<td class="max-w-[240px] truncate" style="color: var(--accent-red);" title={ row.Errors }>
+									if row.Errors != "" {
+										{ row.Errors }
+									} else {
+										<span style="color: var(--ink-muted);">-</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+
+			<!-- Pagination -->
+			<div class="flex flex-wrap items-center justify-between gap-3 text-xs" style="color: var(--ink-secondary);">
+				<span class="tabular-nums">
+					{ fmt.Sprintf("Showing page %d of %d (%d matching rows)", props.Page, max(props.TotalPages, 1), props.TotalMatches) }
+				</span>
+				if props.TotalPages > 1 {
+					<div class="flex items-center gap-1">
+						if props.Page > 1 {
+							<button
+								type="button"
+								hx-get={ explorerBaseQueryURL(props, props.StatusFilter, props.SortBy, props.SortDir, props.Page-1) }
+								hx-target="#explorer-container"
+								hx-swap="innerHTML"
+								class="pill-btn"
+							>
+								Prev
+							</button>
+						}
+						for _, p := range PageRange(props.Page, props.TotalPages) {
+							<button
+								type="button"
+								hx-get={ explorerBaseQueryURL(props, props.StatusFilter, props.SortBy, props.SortDir, p) }
+								hx-target="#explorer-container"
+								hx-swap="innerHTML"
+								class={ "pill-btn tabular-nums", templ.KV("is-active", p == props.Page) }
+							>
+								{ fmt.Sprintf("%d", p) }
+							</button>
+						}
+						if props.Page < props.TotalPages {
+							<button
+								type="button"
+								hx-get={ explorerBaseQueryURL(props, props.StatusFilter, props.SortBy, props.SortDir, props.Page+1) }
+								hx-target="#explorer-container"
+								hx-swap="innerHTML"
+								class="pill-btn"
+							>
+								Next
+							</button>
+						}
+					</div>
+				}
+			</div>
+		}
+	</div>
+}

@@ -39,6 +39,29 @@ func CSRFTokenFromContext(ctx context.Context) string {
 	return token
 }
 
+// ThemeCookieName stores the user's explicit Light/Dark theme selection.
+const ThemeCookieName = "scoring_theme"
+
+// ThemeFromRequest returns the explicit theme preference ("dark" or "light")
+// from the scoring_theme cookie, or "" when following system preference.
+func ThemeFromRequest(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	cookie, err := r.Cookie(ThemeCookieName)
+	if err != nil {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(cookie.Value)) {
+	case "dark":
+		return "dark"
+	case "light":
+		return "light"
+	default:
+		return ""
+	}
+}
+
 // RealIP resolves the client address. Proxy headers are ignored unless the
 // deployment explicitly trusts its reverse proxy.
 func RealIP(trustProxy bool) func(http.Handler) http.Handler {
@@ -227,7 +250,12 @@ func CSRFMiddleware(isProd bool, trustedOrigins []string) func(http.Handler) htt
 				}
 				provided := r.Header.Get("X-CSRF-Token")
 				if provided == "" {
-					if err := r.ParseForm(); err == nil {
+					contentType := strings.ToLower(r.Header.Get("Content-Type"))
+					if strings.HasPrefix(contentType, "multipart/form-data") {
+						if err := r.ParseMultipartForm(32 << 20); err == nil {
+							provided = r.FormValue("_csrf")
+						}
+					} else if err := r.ParseForm(); err == nil {
 						provided = r.FormValue("_csrf")
 					}
 				}
@@ -235,6 +263,7 @@ func CSRFMiddleware(isProd bool, trustedOrigins []string) func(http.Handler) htt
 					http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 					return
 				}
+				r = r.WithContext(context.WithValue(r.Context(), csrfTokenKey, cookie.Value))
 			}
 			next.ServeHTTP(w, r)
 		})

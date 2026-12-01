@@ -1,0 +1,415 @@
+package views
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"github.com/dusaan-m/scoring-scraper/internal/domain"
+)
+
+templ JobControlsPartial(job domain.Job) {
+	<div id="job-controls" class="actions-row">
+		if job.Status == domain.JobStatusRunning {
+			<button
+				type="button"
+				hx-post={ "/jobs/" + job.ID + "/pause" }
+				hx-target="#job-controls"
+				hx-swap="outerHTML"
+				class="btn btn-amber btn-compact"
+			>
+				Pause
+			</button>
+		}
+		if job.Status == domain.JobStatusPaused {
+			<button
+				type="button"
+				hx-post={ "/jobs/" + job.ID + "/resume" }
+				hx-target="#job-controls"
+				hx-swap="outerHTML"
+				class="btn btn-primary btn-compact"
+			>
+				Resume
+			</button>
+		}
+		if job.Status == domain.JobStatusInterrupted {
+			<button
+				type="button"
+				hx-post={ "/jobs/" + job.ID + "/resume" }
+				class="btn btn-primary btn-compact"
+			>
+				{ fmt.Sprintf("Resume from Checkpoint (%d/%d done)", job.ProcessedCount, job.TotalRows) }
+			</button>
+		}
+		if job.Status == domain.JobStatusQueued || job.Status == domain.JobStatusRunning || job.Status == domain.JobStatusPaused || job.Status == domain.JobStatusInterrupted {
+			<button
+				type="button"
+				hx-post={ "/jobs/" + job.ID + "/cancel" }
+				hx-confirm="Cancel this job? Any completed rows will be preserved for partial download."
+				hx-target="#job-controls"
+				hx-swap="outerHTML"
+				class="btn btn-danger-ghost btn-compact"
+			>
+				Cancel
+			</button>
+		}
+		if job.ProcessedCount > 0 {
+			<a
+				href={ templ.URL("/download/" + job.ID) }
+				class={ "btn btn-compact", templ.KV("btn-primary", job.Status == domain.JobStatusCompleted), templ.KV("btn-secondary", job.Status != domain.JobStatusCompleted) }
+			>
+				<svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+					<path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+				</svg>
+				if job.Status == domain.JobStatusCompleted {
+					<span>Download Excel</span>
+				} else {
+					<span>Download Partial Excel</span>
+				}
+			</a>
+		}
+		if job.Status.IsTerminal() && job.FailedCount > 0 {
+			<button
+				type="button"
+				hx-post={ "/jobs/" + job.ID + "/retry-failed" }
+				class="btn btn-amber btn-compact"
+			>
+				{ fmt.Sprintf("Retry Failed (%d)", job.FailedCount) }
+			</button>
+		}
+		<a
+			href={ templ.URL("/?clone=" + job.ID) }
+			class="btn btn-secondary btn-compact"
+		>
+			Clone Job
+		</a>
+	</div>
+}
+
+templ JobDashboardPage(props JobDashboardProps) {
+	@Layout(props.Layout) {
+		<div x-data="jobDashboard('job-dashboard-init')" class="stack">
+			@templ.JSONScript("job-dashboard-init", props.InitData)
+
+			<!-- Header & Controls -->
+			<div class="page-header">
+				<div class="space-y-1.5 min-w-0">
+					<div class="flex items-center gap-2 flex-wrap text-xs" style="color: var(--ink-muted);">
+						<a href="/history" style="color: var(--ink-secondary);">&larr; Job History</a>
+						<span>/</span>
+						<button
+							type="button"
+							data-copy-text={ props.Job.ID }
+							title="Copy Job ID"
+							class="code-pill code-pill-btn"
+						>
+							{ props.Job.ID }
+						</button>
+					</div>
+					<div class="flex flex-wrap items-center gap-2.5">
+						<h1 class="page-title truncate">
+							if props.Job.SourceFilename != "" {
+								{ props.Job.SourceFilename }
+							} else {
+								Scrape Job
+							}
+						</h1>
+						<span class="chip" :class="badgeClass(status)">
+							<span class="chip-dot" aria-hidden="true"></span>
+							<span x-text="statusLabel(status)">{ JobStatusLabel(props.Job.Status) }</span>
+						</span>
+						<span
+							x-show="isLiveStatus(status)"
+							class="chip"
+							:class="connected ? 'chip-emerald is-pulsing' : 'chip-amber'"
+						>
+							<span class="chip-dot" aria-hidden="true"></span>
+							<span x-text="connected ? 'Live SSE' : 'Reconnecting…'"></span>
+						</span>
+					</div>
+					<p class="page-subtitle tabular-nums">
+						{ fmt.Sprintf("Currency: %s · Years: %s · %d metrics · Created %s", props.Job.Currency, FormatYearsSummary(props.Job.SelectedYears), len(props.Job.SelectedCategories), FormatJobTimestamp(props.Job.CreatedAt)) }
+					</p>
+				</div>
+
+				@JobControlsPartial(props.Job)
+			</div>
+
+			<!-- Error Banner (if failed) -->
+			<div
+				x-show="status === 'failed' && errorMessage"
+				x-cloak
+				class="alert alert-red"
+				role="alert"
+			>
+				<div class="alert-title">Job failed</div>
+				<div x-text="errorMessage"></div>
+			</div>
+
+			<!-- Live Progress & Telemetry Card -->
+			<section class="card stack" aria-label="Scrape progress and telemetry">
+				<!-- 3-stage pipeline timeline -->
+				<ol class="stage-timeline" aria-label="Job stages">
+					<li :class="'stage-pill is-' + stageState('queued')">
+						<span class="stage-dot" aria-hidden="true"></span>
+						<span>Queued</span>
+					</li>
+					<li :class="'stage-pill is-' + stageState('scraping')">
+						<span class="stage-dot" aria-hidden="true"></span>
+						<span>Scraping</span>
+					</li>
+					<li :class="'stage-pill is-' + stageState('ready')">
+						<span class="stage-dot" aria-hidden="true"></span>
+						<span x-text="status === 'failed' ? 'Failed' : (status === 'cancelled' ? 'Cancelled' : 'Workbook ready')">Workbook ready</span>
+					</li>
+				</ol>
+
+				<!-- Progress Bar + Telemetry -->
+				<div class="progress-block">
+					<div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(percent)">
+						<div
+							class="meter-fill"
+							:class="meterClass()"
+							:style="'width: ' + Math.min(100, Math.max(0, percent)) + '%;'"
+						></div>
+					</div>
+					<div class="telemetry-row tabular-nums">
+						<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+							<span class="telemetry-pct" x-text="formatPercent()"></span>
+							<span>
+								<strong style="color: var(--ink-primary);" x-text="processed"></strong>
+								/
+								<span x-text="total"></span> rows
+							</span>
+							<span>(<span x-text="uniqueCompanies"></span> unique)</span>
+						</div>
+						<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+							<span x-text="formatSpeed()"></span>
+							<span>&middot;</span>
+							<span x-text="'ETA: ' + formatETA()"></span>
+						</div>
+					</div>
+				</div>
+
+				<!-- KPI Grid -->
+				<div class="stat-grid-6 tabular-nums">
+					<div class="stat-box">
+						<div class="stat-label">Succeeded</div>
+						<div class="stat-value is-emerald" x-text="success"></div>
+					</div>
+					<div class="stat-box">
+						<div class="stat-label">No Data</div>
+						<div class="stat-value is-amber" x-text="noData"></div>
+					</div>
+					<div class="stat-box">
+						<div class="stat-label">Failed</div>
+						<div class="stat-value is-red" x-text="failed"></div>
+					</div>
+					<div class="stat-box">
+						<div class="stat-label">Cache Hits</div>
+						<div class="stat-value is-blue" x-text="cacheHits"></div>
+					</div>
+					<div class="stat-box">
+						<div class="stat-label">Speed</div>
+						<div class="stat-value is-sm" x-text="formatSpeedShort()"></div>
+					</div>
+					<div class="stat-box">
+						<div class="stat-label">ETA</div>
+						<div class="stat-value is-sm" x-text="formatETA()"></div>
+					</div>
+				</div>
+
+				<!-- Active Workers Strip -->
+				<div x-show="activeCompanies.length > 0" x-cloak class="flex flex-wrap items-center gap-2 pt-1">
+					<span class="section-title">Active workers</span>
+					<template x-for="label in activeCompanies" :key="label">
+						<span class="chip chip-blue is-pulsing">
+							<span class="chip-dot" aria-hidden="true"></span>
+							<span x-text="label"></span>
+						</span>
+					</template>
+				</div>
+
+				<!-- Collapsible Job Details Drawer -->
+				<details class="options-panel">
+					<summary>Job details</summary>
+					<div class="options-body">
+						<dl class="detail-grid tabular-nums">
+							<dt>Job ID</dt>
+							<dd><span class="code-pill">{ props.Job.ID }</span></dd>
+							<dt>Source type</dt>
+							<dd>{ strings.ToUpper(firstNonEmptyString(props.Job.SourceType, "csv")) }</dd>
+							<dt>Currency</dt>
+							<dd>{ props.Job.Currency }</dd>
+							<dt>Years</dt>
+							<dd>{ FormatYearsSummary(props.Job.SelectedYears) }</dd>
+							<dt>Options</dt>
+							<dd>{ jobOptionsSummary(props.Job) }</dd>
+							<dt>Selected metrics</dt>
+							<dd>{ strings.Join(props.Job.SelectedCategories, ", ") }</dd>
+							<dt>Created</dt>
+							<dd>{ FormatJobTimestamp(props.Job.CreatedAt) }</dd>
+						</dl>
+					</div>
+				</details>
+			</section>
+
+			<!-- Live Activity / Results Explorer Card -->
+			<section class="card card-flush">
+				<div class="tab-bar">
+					<div class="tab-list" role="tablist">
+						<button
+							type="button"
+							role="tab"
+							:aria-selected="activeTab === 'activity'"
+							@click="switchTab('activity')"
+							:class="{ 'is-active': activeTab === 'activity' }"
+							class="tab-btn"
+						>
+							<span>Live Activity</span>
+							<span class="chip chip-neutral tabular-nums" style="padding: 1px 7px; font-size: 0.7rem;" x-text="feed.length"></span>
+						</button>
+						<button
+							type="button"
+							role="tab"
+							:aria-selected="activeTab === 'explorer'"
+							@click="switchTab('explorer')"
+							:class="{ 'is-active': activeTab === 'explorer' }"
+							class="tab-btn"
+						>
+							<span>Results Explorer</span>
+							<span class="chip chip-neutral tabular-nums" style="padding: 1px 7px; font-size: 0.7rem;" x-text="total"></span>
+						</button>
+					</div>
+				</div>
+
+				<!-- Tab 1: Live Activity Feed -->
+				<div x-show="activeTab === 'activity'" class="p-4 sm:p-5 stack">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<div class="flex flex-wrap items-center gap-1.5">
+							<button type="button" @click="feedFilter = 'all'" :class="{ 'is-active': feedFilter === 'all' }" class="pill-btn">
+								<span>All</span>
+								<span class="pill-count" x-text="feedCount('all')"></span>
+							</button>
+							<button type="button" @click="feedFilter = 'success'" :class="{ 'is-active': feedFilter === 'success' }" class="pill-btn">
+								<span>Success</span>
+								<span class="pill-count" x-text="feedCount('success')"></span>
+							</button>
+							<button type="button" @click="feedFilter = 'no_data'" :class="{ 'is-active': feedFilter === 'no_data' }" class="pill-btn">
+								<span>No Data</span>
+								<span class="pill-count" x-text="feedCount('no_data')"></span>
+							</button>
+							<button type="button" @click="feedFilter = 'failed'" :class="{ 'is-active': feedFilter === 'failed' }" class="pill-btn">
+								<span>Failed</span>
+								<span class="pill-count" x-text="feedCount('failed')"></span>
+							</button>
+							<button type="button" @click="feedFilter = 'log'" :class="{ 'is-active': feedFilter === 'log' }" class="pill-btn">
+								<span>Logs</span>
+								<span class="pill-count" x-text="feedCount('log')"></span>
+							</button>
+						</div>
+					</div>
+
+					<div x-show="filteredFeed().length === 0" class="empty-state inset-panel">
+						<strong x-text="feed.length === 0 ? 'Waiting for worker events' : 'No matching activity entries'"></strong>
+						<span x-show="feed.length === 0">Processed companies and system events will stream here in real time.</span>
+						<span x-show="feed.length > 0">Switch filter above to view other event types.</span>
+					</div>
+
+					<div x-show="filteredFeed().length > 0" class="feed-list max-h-[540px] overflow-y-auto custom-scrollbar">
+						<template x-for="(entry, idx) in filteredFeed()" :key="idx">
+							<div class="feed-row">
+								<template x-if="entry.kind === 'item'">
+									<div class="flex items-center gap-2.5 min-w-0">
+										<span class="font-mono text-xs tabular-nums shrink-0" style="color: var(--ink-muted);" x-text="'#' + entry.row_index"></span>
+										<template x-if="entry.mb">
+											<a
+												:href={ fmt.Sprintf("'/lookup?q=' + encodeURIComponent(entry.mb) + '&currency=%s'", url.QueryEscape(props.Job.Currency)) }
+												class="code-pill shrink-0"
+												style="color: var(--accent-blue);"
+												x-text="entry.mb"
+											></a>
+										</template>
+										<template x-if="!entry.mb">
+											<span class="code-pill shrink-0">-</span>
+										</template>
+										<span class="font-medium truncate" style="color: var(--ink-primary);" x-text="entry.naziv || '-'"></span>
+									</div>
+								</template>
+								<template x-if="entry.kind === 'item'">
+									<div class="flex items-center flex-wrap gap-2 shrink-0">
+										<span
+											x-show="entry.message"
+											class="text-xs max-w-xs truncate"
+											style="color: var(--accent-red);"
+											:title="entry.message"
+											x-text="entry.message"
+										></span>
+										<span
+											class="chip"
+											:class="entry.from_cache ? 'chip-emerald' : 'chip-neutral'"
+											x-text="entry.from_cache ? 'Cache' : 'Live'"
+										></span>
+										<span class="font-mono text-xs tabular-nums" style="color: var(--ink-muted);" x-text="entry.duration_ms + 'ms'"></span>
+										<span class="chip" :class="badgeClass(entry.status)">
+											<span class="chip-dot" aria-hidden="true"></span>
+											<span x-text="statusLabel(entry.status)"></span>
+										</span>
+									</div>
+								</template>
+
+								<template x-if="entry.kind === 'log'">
+									<div class="flex items-center gap-2.5 min-w-0">
+										<span class="code-pill uppercase" style="font-size: 0.7rem;" x-text="entry.level || 'info'"></span>
+										<span style="color: var(--ink-primary);" x-text="entry.message"></span>
+									</div>
+								</template>
+								<template x-if="entry.kind === 'log'">
+									<span class="font-mono text-xs shrink-0" style="color: var(--ink-muted);" x-text="formatTimeShort(entry.timestamp)"></span>
+								</template>
+							</div>
+						</template>
+					</div>
+				</div>
+
+				<!-- Tab 2: Results Explorer -->
+				<div x-show="activeTab === 'explorer'" x-cloak class="p-4 sm:p-5">
+					<div id="explorer-container">
+						<div class="empty-state">
+							<strong>Loading results explorer…</strong>
+							<span>Fetching scraped company records from SQLite.</span>
+						</div>
+					</div>
+				</div>
+			</section>
+		</div>
+	}
+}
+
+func firstNonEmptyString(values ...string) string {
+	for _, v := range values {
+		if t := strings.TrimSpace(v); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+func jobOptionsSummary(job domain.Job) string {
+	var flags []string
+	if job.EnrichOriginal {
+		flags = append(flags, "Enrich Original")
+	}
+	if job.IncludeDerived {
+		flags = append(flags, "Derived Analytics")
+	}
+	if job.ForceFresh {
+		flags = append(flags, "Force Fresh")
+	}
+	if job.EmailSettings.Enabled {
+		flags = append(flags, "Email Notification")
+	}
+	if len(flags) == 0 {
+		return "Standard export (cache enabled)"
+	}
+	return strings.Join(flags, " · ")
+}

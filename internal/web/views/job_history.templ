@@ -1,0 +1,296 @@
+package views
+
+import (
+	"fmt"
+	"net/url"
+	"github.com/dusaan-m/scoring-scraper/internal/domain"
+)
+
+func historyFilterURL(status, query string, page int) string {
+	vals := url.Values{}
+	if status != "" {
+		vals.Set("status", status)
+	}
+	if query != "" {
+		vals.Set("q", query)
+	}
+	if page > 1 {
+		vals.Set("page", fmt.Sprintf("%d", page))
+	}
+	encoded := vals.Encode()
+	if encoded != "" {
+		return "/history?" + encoded
+	}
+	return "/history"
+}
+
+func historyStatusPillClass(current, target string) string {
+	if current == target {
+		return "pill-btn is-active"
+	}
+	return "pill-btn"
+}
+
+templ JobHistoryTable(props JobHistoryProps) {
+	<div id="history-table-container" class="stack">
+		<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+			<div class="flex flex-wrap items-center gap-1.5">
+				for _, opt := range []struct {
+					Val   string
+					Label string
+				}{
+					{"", "All"},
+					{string(domain.JobStatusRunning), "Running"},
+					{string(domain.JobStatusQueued), "Queued"},
+					{string(domain.JobStatusPaused), "Paused"},
+					{string(domain.JobStatusInterrupted), "Interrupted"},
+					{string(domain.JobStatusCompleted), "Completed"},
+					{string(domain.JobStatusFailed), "Failed"},
+					{string(domain.JobStatusCancelled), "Cancelled"},
+				} {
+					<button
+						type="button"
+						hx-get={ historyFilterURL(opt.Val, props.Query, 1) }
+						hx-target="#history-table-container"
+						hx-swap="outerHTML"
+						class={ historyStatusPillClass(props.StatusFilter, opt.Val) }
+					>
+						{ opt.Label }
+					</button>
+				}
+			</div>
+
+			<form
+				id="history-search-form"
+				hx-get="/history"
+				hx-target="#history-table-container"
+				hx-swap="outerHTML"
+				class="flex items-center gap-2"
+			>
+				<input type="hidden" name="status" value={ props.StatusFilter }/>
+				<input
+					type="search"
+					name="q"
+					value={ props.Query }
+					placeholder="Search filename or job ID..."
+					hx-get="/history"
+					hx-target="#history-table-container"
+					hx-swap="outerHTML"
+					hx-trigger="keyup changed delay:250ms, search"
+					hx-include="#history-search-form"
+					class="input-compact w-full sm:w-64"
+				/>
+			</form>
+		</div>
+
+		if len(props.Jobs) == 0 {
+			<div class="card empty-state">
+				<strong>No scrape jobs found</strong>
+				<span>No jobs match the current status or search filter.</span>
+				<div class="actions-row justify-center mt-4">
+					if props.StatusFilter != "" || props.Query != "" {
+						<button
+							type="button"
+							hx-get="/history"
+							hx-target="#history-table-container"
+							hx-swap="outerHTML"
+							class="btn btn-secondary btn-compact"
+						>
+							Clear filters
+						</button>
+					}
+					<a href="/" class="btn btn-primary btn-compact">+ New Scrape</a>
+				</div>
+			</div>
+		} else {
+			<div class="card card-flush">
+				<div class="data-table-wrap custom-scrollbar">
+					<table class="data-table">
+						<thead>
+							<tr>
+								<th>Source / Job</th>
+								<th>Status</th>
+								<th>Progress</th>
+								<th>Config</th>
+								<th>Created</th>
+								<th class="text-right" style="text-align: right;">Actions</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, job := range props.Jobs {
+								<tr>
+									<td>
+										<a
+											href={ templ.URL("/jobs/" + job.ID) }
+											class="font-semibold block max-w-[240px] truncate"
+											style="color: var(--ink-primary);"
+										>
+											if job.SourceFilename != "" {
+												{ job.SourceFilename }
+											} else {
+												Direct input
+											}
+										</a>
+										<div class="mt-1 flex items-center gap-1.5 text-[11px]" style="color: var(--ink-muted);">
+											<span class="code-pill">{ ShortID(job.ID) }</span>
+											if job.SourceType != "" {
+												<span class="code-pill uppercase">{ job.SourceType }</span>
+											}
+										</div>
+									</td>
+									<td class="whitespace-nowrap">
+										@StatusBadge(job.Status)
+									</td>
+									<td class="min-w-[180px]">
+										<div class="flex items-center justify-between text-[11px] tabular-nums mb-1" style="color: var(--ink-secondary);">
+											<span>{ fmt.Sprintf("%d/%d", job.ProcessedCount, job.TotalRows) }</span>
+											<span class="font-semibold" style="color: var(--ink-primary);">{ fmt.Sprintf("%.0f%%", JobPercent(job)) }</span>
+										</div>
+										<div class="meter-track meter-track-sm mb-1">
+											<div
+												class={ "meter-fill", JobMeterClass(job.Status) }
+												style={ fmt.Sprintf("width: %.0f%%;", JobPercent(job)) }
+											></div>
+										</div>
+										<div class="text-[11px] tabular-nums" style="color: var(--ink-muted);">
+											{ fmt.Sprintf("%d ok · %d nd · %d err · %d cache", job.SuccessCount, job.NoDataCount, job.FailedCount, job.CacheHitCount) }
+										</div>
+									</td>
+									<td class="whitespace-nowrap" style="color: var(--ink-secondary);">
+										<div class="font-medium" style="color: var(--ink-primary);">
+											{ job.Currency } &middot; { fmt.Sprintf("%d metrics", len(job.SelectedCategories)) }
+										</div>
+										<div class="text-[11px]" style="color: var(--ink-muted);">{ FormatYearsSummary(job.SelectedYears) }</div>
+									</td>
+									<td class="whitespace-nowrap tabular-nums" style="color: var(--ink-secondary);">
+										{ FormatJobTimestamp(job.CreatedAt) }
+									</td>
+									<td class="whitespace-nowrap text-right">
+										<div class="actions-end">
+											<a
+												href={ templ.URL("/jobs/" + job.ID) }
+												class="btn btn-secondary btn-compact"
+											>
+												Open
+											</a>
+											if job.ProcessedCount > 0 {
+												<a
+													href={ templ.URL("/download/" + job.ID) }
+													class="btn btn-primary btn-compact"
+												>
+													Excel
+												</a>
+											}
+											if job.Status == domain.JobStatusInterrupted {
+												<button
+													type="button"
+													hx-post={ "/jobs/" + job.ID + "/resume" }
+													class="btn btn-primary btn-compact"
+												>
+													Resume
+												</button>
+											}
+											if job.Status.IsTerminal() && job.FailedCount > 0 {
+												<button
+													type="button"
+													hx-post={ "/jobs/" + job.ID + "/retry-failed" }
+													class="btn btn-amber btn-compact"
+												>
+													Retry Failed
+												</button>
+											}
+											<a
+												href={ templ.URL("/?clone=" + job.ID) }
+												class="btn btn-ghost btn-compact"
+											>
+												Clone
+											</a>
+											if job.Status.IsTerminal() || job.Status == domain.JobStatusInterrupted {
+												<button
+													type="button"
+													hx-delete={ "/jobs/" + job.ID }
+													hx-confirm="Delete this job and its exported workbook?"
+													hx-target="#history-table-container"
+													hx-swap="outerHTML"
+													class="btn btn-danger-ghost btn-compact"
+												>
+													Delete
+												</button>
+											}
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+
+			if props.TotalPages > 1 {
+				<div class="flex flex-wrap items-center justify-between gap-3 text-xs" style="color: var(--ink-secondary);">
+					<span class="tabular-nums">
+						{ fmt.Sprintf("Page %d of %d (%d jobs)", props.Page, props.TotalPages, props.TotalJobs) }
+					</span>
+					<div class="flex items-center gap-1">
+						if props.Page > 1 {
+							<button
+								type="button"
+								hx-get={ historyFilterURL(props.StatusFilter, props.Query, props.Page-1) }
+								hx-target="#history-table-container"
+								hx-swap="outerHTML"
+								class="pill-btn"
+							>
+								Prev
+							</button>
+						}
+						for _, p := range PageRange(props.Page, props.TotalPages) {
+							<button
+								type="button"
+								hx-get={ historyFilterURL(props.StatusFilter, props.Query, p) }
+								hx-target="#history-table-container"
+								hx-swap="outerHTML"
+								class={ "pill-btn tabular-nums", templ.KV("is-active", p == props.Page) }
+							>
+								{ fmt.Sprintf("%d", p) }
+							</button>
+						}
+						if props.Page < props.TotalPages {
+							<button
+								type="button"
+								hx-get={ historyFilterURL(props.StatusFilter, props.Query, props.Page+1) }
+								hx-target="#history-table-container"
+								hx-swap="outerHTML"
+								class="pill-btn"
+							>
+								Next
+							</button>
+						}
+					</div>
+				</div>
+			}
+		}
+	</div>
+}
+
+templ JobHistoryPage(props JobHistoryProps) {
+	@Layout(props.Layout) {
+		<div class="stack">
+			<div class="page-header">
+				<div>
+					<h1 class="page-title">Job History</h1>
+					<p class="page-subtitle">
+						Inspect past scrapes, resume interrupted checkpoints, retry failed companies, or clone job configurations.
+					</p>
+				</div>
+				<a
+					href="/"
+					class="btn btn-primary btn-compact self-start sm:self-auto"
+				>
+					+ New Scrape
+				</a>
+			</div>
+
+			@JobHistoryTable(props)
+		</div>
+	}
+}
