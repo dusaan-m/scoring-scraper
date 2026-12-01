@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+.DS_Store
+bin/
+data/
+tmp/
+coverage.out
+*.db*
+*.exe
+*.test
+implementation_plan.md
