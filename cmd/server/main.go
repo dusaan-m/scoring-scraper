@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -31,6 +32,12 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return runWithContext(ctx, cfg, nil)
+}
+
+func runWithContext(ctx context.Context, cfg config.Config, onListen func(addr string)) error {
 	logger := config.NewLogger(cfg)
 	logger.Info("starting server", "config", cfg)
 	if cfg.SessionSecretGenerated {
@@ -90,12 +97,34 @@ func run() error {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	var cleanupCancel context.CancelFunc
+	var cleanupDone <-chan struct{}
+	if cfg.RetentionDays > 0 {
+		cleanupCtx, cancel := context.WithCancel(context.Background())
+		cleanupCancel = cancel
+		cleanupDone = dataStore.StartCleanupLoop(cleanupCtx, store.CleanupOptions{
+			RetentionDays: cfg.RetentionDays,
+			DataDir:       cfg.DataDir,
+			Logger:        logger,
+		})
+	}
+
+	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
+	if err != nil {
+		if cleanupCancel != nil {
+			cleanupCancel()
+			<-cleanupDone
+		}
+		return fmt.Errorf("listen HTTP: %w", err)
+	}
+	if onListen != nil {
+		onListen(listener.Addr().String())
+	}
+
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("http server listening", "addr", server.Addr)
-		serveErr <- server.ListenAndServe()
+		logger.Info("http server listening", "addr", listener.Addr().String())
+		serveErr <- server.Serve(listener)
 	}()
 
 	var result error
@@ -112,6 +141,10 @@ func run() error {
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		result = errors.Join(result, fmt.Errorf("shutdown HTTP server: %w", err))
+	}
+	if cleanupCancel != nil {
+		cleanupCancel()
+		<-cleanupDone
 	}
 	if err := manager.Shutdown(shutdownCtx); err != nil {
 		result = errors.Join(result, fmt.Errorf("shutdown worker manager: %w", err))
