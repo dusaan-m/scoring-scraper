@@ -115,6 +115,16 @@ func TestCacheFreshnessIsIndependentAndCountsDistinctCompanies(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("fresh cache hits = %d, want 1", count)
 	}
+	ownCount, err := s.CountFreshOwnershipCacheHits(ctx,
+		[]string{"fresh", "stale", "stale", "ownership-only", "other-currency"}, "EUR",
+		24*time.Hour, now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ownCount != 2 {
+		t.Fatalf("fresh ownership cache hits = %d, want 2", ownCount)
+	}
 	emptyCount, err := s.CountFreshFinancialsCacheHits(ctx, nil, "EUR", time.Hour, now)
 	if err != nil || emptyCount != 0 {
 		t.Fatalf("empty cache count = %d, err=%v; want 0,nil", emptyCount, err)

@@ -64,6 +64,7 @@ func sqliteDSN(dbPath string) string {
 	query.Add("_pragma", "synchronous(NORMAL)")
 	query.Add("_pragma", "foreign_keys(ON)")
 	query.Add("_pragma", "busy_timeout(5000)")
+	query.Add("_txlock", "immediate")
 
 	if dbPath == ":memory:" {
 		query.Add("cache", "shared")

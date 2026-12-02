@@ -154,20 +154,25 @@ func estimateJobETA(
 			}
 		}
 		if len(mbs) > 0 {
-			ttlHours := cfg.CacheFinancialsTTLHours
-			if ttlHours <= 0 {
-				ttlHours = 168
-			}
-			ttl := time.Duration(ttlHours) * time.Hour
+			now := time.Now().UTC()
 			if !needSkraceni && !needKompletni && needNetwork {
 				ownHours := cfg.CacheOwnershipTTLHours
 				if ownHours <= 0 {
 					ownHours = 168
 				}
-				ttl = time.Duration(ownHours) * time.Hour
-			}
-			if hits, err := dataStore.CountFreshFinancialsCacheHits(ctx, mbs, currency, ttl, time.Now().UTC()); err == nil {
-				cacheHits = hits
+				ttl := time.Duration(ownHours) * time.Hour
+				if hits, err := dataStore.CountFreshOwnershipCacheHits(ctx, mbs, currency, ttl, now); err == nil {
+					cacheHits = hits
+				}
+			} else {
+				ttlHours := cfg.CacheFinancialsTTLHours
+				if ttlHours <= 0 {
+					ttlHours = 168
+				}
+				ttl := time.Duration(ttlHours) * time.Hour
+				if hits, err := dataStore.CountFreshFinancialsCacheHits(ctx, mbs, currency, ttl, now); err == nil {
+					cacheHits = hits
+				}
 			}
 		}
 	}

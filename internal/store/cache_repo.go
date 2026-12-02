@@ -93,6 +93,14 @@ func isFresh(hasTimestamp bool, fetchedAt time.Time, ttl time.Duration, now time
 }
 
 func (s *Store) CountFreshFinancialsCacheHits(ctx context.Context, mbs []string, currency string, ttl time.Duration, now time.Time) (int, error) {
+	return s.countFreshCacheHits(ctx, "financials_fetched_at", mbs, currency, ttl, now)
+}
+
+func (s *Store) CountFreshOwnershipCacheHits(ctx context.Context, mbs []string, currency string, ttl time.Duration, now time.Time) (int, error) {
+	return s.countFreshCacheHits(ctx, "ownership_fetched_at", mbs, currency, ttl, now)
+}
+
+func (s *Store) countFreshCacheHits(ctx context.Context, timestampColumn string, mbs []string, currency string, ttl time.Duration, now time.Time) (int, error) {
 	uniqueMBs := make(map[string]struct{}, len(mbs))
 	for _, mb := range mbs {
 		uniqueMBs[mb] = struct{}{}
@@ -117,17 +125,17 @@ func (s *Store) CountFreshFinancialsCacheHits(ctx context.Context, mbs []string,
 			values[i] = "?"
 			args = append(args, mb)
 		}
-		query := `SELECT financials_fetched_at FROM company_cache WHERE currency = ? AND mb IN (` +
+		query := `SELECT ` + timestampColumn + ` FROM company_cache WHERE currency = ? AND mb IN (` +
 			strings.Join(values, ",") + `)`
 		rows, err := s.db.QueryContext(ctx, query, args...)
 		if err != nil {
-			return 0, fmt.Errorf("count fresh financial cache hits: %w", err)
+			return 0, fmt.Errorf("count fresh cache hits (%s): %w", timestampColumn, err)
 		}
 		for rows.Next() {
 			var fetchedAt sql.NullTime
 			if err := rows.Scan(&fetchedAt); err != nil {
 				rows.Close()
-				return 0, fmt.Errorf("scan financial cache timestamp: %w", err)
+				return 0, fmt.Errorf("scan cache timestamp (%s): %w", timestampColumn, err)
 			}
 			if fetchedAt.Valid && isFresh(true, fetchedAt.Time, ttl, now) {
 				count++
@@ -135,10 +143,10 @@ func (s *Store) CountFreshFinancialsCacheHits(ctx context.Context, mbs []string,
 		}
 		if err := rows.Err(); err != nil {
 			rows.Close()
-			return 0, fmt.Errorf("iterate financial cache entries: %w", err)
+			return 0, fmt.Errorf("iterate cache entries (%s): %w", timestampColumn, err)
 		}
 		if err := rows.Close(); err != nil {
-			return 0, fmt.Errorf("close financial cache rows: %w", err)
+			return 0, fmt.Errorf("close cache rows (%s): %w", timestampColumn, err)
 		}
 	}
 	return count, nil
