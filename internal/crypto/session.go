@@ -125,6 +125,9 @@ func (m *SessionManager) SetSessionCookie(w http.ResponseWriter, payload Session
 		Path:     "/",
 	}
 
+	if payload.IssuedAt.IsZero() {
+		payload.IssuedAt = now
+	}
 	if payload.ExpiresAt.IsZero() {
 		if rememberMe {
 			payload.ExpiresAt = now.Add(30 * 24 * time.Hour)

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"github.com/dusaan-m/scoring-scraper/internal/crypto"
 	"github.com/go-chi/chi/v5/middleware"
 )
+
+const maxRequestBodyBytes = maxUploadBytes + 1<<20
 
 type contextKey uint8
 
@@ -203,6 +206,18 @@ func RequireOwner(w http.ResponseWriter, session crypto.SessionPayload, ownerUse
 	return false
 }
 
+// SecurityHeaders adds baseline defensive HTTP headers to every response.
+func SecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // CSRFMiddleware implements a double-submit cookie check and validates any
 // supplied Origin or Referer against the request origin and trusted origins.
 func CSRFMiddleware(isProd bool, trustedOrigins []string) func(http.Handler) http.Handler {
@@ -215,6 +230,11 @@ func CSRFMiddleware(isProd bool, trustedOrigins []string) func(http.Handler) htt
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				if r.MultipartForm != nil {
+					_ = r.MultipartForm.RemoveAll()
+				}
+			}()
 			switch r.Method {
 			case http.MethodGet, http.MethodHead, http.MethodOptions:
 				cookie, err := r.Cookie(crypto.CSRFCookieName)
@@ -250,12 +270,21 @@ func CSRFMiddleware(isProd bool, trustedOrigins []string) func(http.Handler) htt
 				}
 				provided := r.Header.Get("X-CSRF-Token")
 				if provided == "" {
+					r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
 					contentType := strings.ToLower(r.Header.Get("Content-Type"))
+					var parseErr error
 					if strings.HasPrefix(contentType, "multipart/form-data") {
-						if err := r.ParseMultipartForm(32 << 20); err == nil {
-							provided = r.FormValue("_csrf")
+						parseErr = r.ParseMultipartForm(maxUploadBytes)
+					} else {
+						parseErr = r.ParseForm()
+					}
+					if parseErr != nil {
+						var maxBytesErr *http.MaxBytesError
+						if errors.As(parseErr, &maxBytesErr) {
+							http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+							return
 						}
-					} else if err := r.ParseForm(); err == nil {
+					} else {
 						provided = r.FormValue("_csrf")
 					}
 				}

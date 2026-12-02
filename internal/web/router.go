@@ -52,6 +52,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		RealIP(deps.Config.TrustProxy),
 		RequestLogger(logger),
 		middleware.Recoverer,
+		SecurityHeaders,
 		SSESafeCompress(5),
 		SessionMiddleware(deps.Sessions),
 		CSRFMiddleware(deps.Config.IsProduction(), deps.Config.TrustedOrigins()),

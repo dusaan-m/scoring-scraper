@@ -32,7 +32,8 @@
     document.cookie =
       "scoring_theme=" +
       (nextDark ? "dark" : "light") +
-      "; Path=/; Max-Age=31536000; SameSite=Lax";
+      "; Path=/; Max-Age=31536000; SameSite=Lax" +
+      (window.location.protocol === "https:" ? "; Secure" : "");
     window.dispatchEvent(
       new CustomEvent("themechange", { detail: { dark: nextDark } })
     );
