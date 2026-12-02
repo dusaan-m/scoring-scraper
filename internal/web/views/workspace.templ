@@ -14,7 +14,7 @@ templ WorkspacePage(props WorkspaceProps) {
 				<div>
 					<h1 class="page-title">New Scrape Workspace</h1>
 					<p class="page-subtitle">
-						Upload a company list, paste identifiers, or inspect a single company before running a batch.
+						Upload a company list or paste identifiers to configure and run a batch scrape.
 					</p>
 				</div>
 				<a
@@ -111,7 +111,7 @@ templ WorkspacePage(props WorkspaceProps) {
 				<div class="card-header">
 					<div>
 						<h2 id="input-source-heading" class="card-title">Input Source</h2>
-						<p class="card-subtitle">Provide an Excel/CSV list of companies, paste rows directly, or inspect one company.</p>
+						<p class="card-subtitle">Provide an Excel/CSV list of companies or paste rows directly.</p>
 					</div>
 					<div class="segmented" role="tablist" aria-label="Input source mode">
 						<button
@@ -133,16 +133,6 @@ templ WorkspacePage(props WorkspaceProps) {
 							class="segmented-btn"
 						>
 							Direct Paste
-						</button>
-						<button
-							type="button"
-							role="tab"
-							:aria-selected="inputTab === 'lookup'"
-							@click="inputTab = 'lookup'"
-							:class="{ 'is-active': inputTab === 'lookup' }"
-							class="segmented-btn"
-						>
-							Quick Lookup
 						</button>
 					</div>
 				</div>
@@ -256,43 +246,6 @@ templ WorkspacePage(props WorkspaceProps) {
 							</button>
 						</div>
 					</form>
-				</div>
-
-				<!-- Tab 3: Inline Quick Lookup -->
-				<div x-show="inputTab === 'lookup'" x-cloak class="stack">
-					<form
-						hx-post="/lookup/search"
-						hx-target="#workspace-lookup-results"
-						hx-swap="innerHTML"
-						hx-indicator="#ws-lookup-spinner"
-						class="flex flex-col md:flex-row md:items-center gap-2.5"
-					>
-						<input type="hidden" name="_csrf" value={ props.Layout.CSRFToken }/>
-						<div class="input-action-row flex-1">
-							<input
-								id="ws-lookup-query"
-								type="text"
-								name="query"
-								required
-								placeholder="Enter 8-digit MB (e.g. 06186688) or company name..."
-							/>
-							<button type="button" class="btn btn-secondary btn-compact" style="min-height: 38px;" data-paste-target="ws-lookup-query">Paste</button>
-							<button type="button" class="btn btn-ghost btn-compact" style="min-height: 38px;" data-clear-target="ws-lookup-query">Clear</button>
-						</div>
-						<div class="flex items-center gap-2 shrink-0">
-							<select name="currency" aria-label="Currency" style="width: auto; min-width: 86px;">
-								<option value="EUR" selected>EUR</option>
-								<option value="RSD">RSD</option>
-								<option value="USD">USD</option>
-							</select>
-							<button type="submit" class="btn btn-primary">
-								<span>Lookup</span>
-								<span id="ws-lookup-spinner" class="htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-							</button>
-							<a href="/lookup" class="btn btn-ghost">Full Lookup &rarr;</a>
-						</div>
-					</form>
-					<div id="workspace-lookup-results"></div>
 				</div>
 			</section>
 

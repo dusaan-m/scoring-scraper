@@ -97,9 +97,6 @@ templ Layout(props LayoutProps) {
 								<a href="/" class={ "nav-tab", templ.KV("is-active", props.ActiveNav == "workspace") }>
 									New Scrape
 								</a>
-								<a href="/lookup" class={ "nav-tab", templ.KV("is-active", props.ActiveNav == "lookup") }>
-									Quick Lookup
-								</a>
 								<a href="/history" class={ "nav-tab", templ.KV("is-active", props.ActiveNav == "history") }>
 									<span>Job History</span>
 									if props.ActiveJobCount > 0 {

@@ -12,7 +12,6 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"fmt"
 	"github.com/dusaan-m/scoring-scraper/internal/domain"
-	"net/url"
 	"strings"
 )
 
@@ -45,7 +44,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/jobs/" + job.ID + "/pause").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 15, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 14, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 			if templ_7745c5c3_Err != nil {
@@ -64,7 +63,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/jobs/" + job.ID + "/resume").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 26, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 25, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
@@ -83,7 +82,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/jobs/" + job.ID + "/resume").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 37, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 36, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
@@ -96,7 +95,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Resume from Checkpoint (%d/%d done)", job.ProcessedCount, job.TotalRows))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 40, Col: 91}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 39, Col: 91}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
@@ -115,7 +114,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var6 string
 			templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/jobs/" + job.ID + "/cancel").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 46, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 45, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 			if templ_7745c5c3_Err != nil {
@@ -138,7 +137,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 				var templ_7745c5c3_Var7 string
 				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/download/" + job.ID)).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 57, Col: 43}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 56, Col: 43}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 				if templ_7745c5c3_Err != nil {
@@ -204,7 +203,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var10 string
 			templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/jobs/" + job.ID + "/retry-failed").Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 73, Col: 49}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 72, Col: 49}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 			if templ_7745c5c3_Err != nil {
@@ -217,7 +216,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 			var templ_7745c5c3_Var11 string
 			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Retry Failed (%d)", job.FailedCount))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 76, Col: 55}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 75, Col: 55}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
@@ -235,7 +234,7 @@ func JobControlsPartial(job domain.Job) templ.Component {
 		var templ_7745c5c3_Var12 string
 		templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/?clone=" + job.ID)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 80, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 79, Col: 40}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
 		if templ_7745c5c3_Err != nil {
@@ -293,7 +292,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.Job.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 101, Col: 36}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 100, Col: 36}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 			if templ_7745c5c3_Err != nil {
@@ -306,7 +305,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var16 string
 			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(props.Job.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 105, Col: 21}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 104, Col: 21}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 			if templ_7745c5c3_Err != nil {
@@ -320,7 +319,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 				var templ_7745c5c3_Var17 string
 				templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(props.Job.SourceFilename)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 111, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 110, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 				if templ_7745c5c3_Err != nil {
@@ -339,7 +338,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var18 string
 			templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(JobStatusLabel(props.Job.Status))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 118, Col: 76}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 117, Col: 76}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 			if templ_7745c5c3_Err != nil {
@@ -352,7 +351,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var19 string
 			templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Currency: %s · Years: %s · %d metrics · Created %s", props.Job.Currency, FormatYearsSummary(props.Job.SelectedYears), len(props.Job.SelectedCategories), FormatJobTimestamp(props.Job.CreatedAt)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 130, Col: 217}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 129, Col: 217}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 			if templ_7745c5c3_Err != nil {
@@ -373,7 +372,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var20 string
 			templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(props.Job.ID)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 238, Col: 49}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 237, Col: 49}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 			if templ_7745c5c3_Err != nil {
@@ -386,7 +385,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var21 string
 			templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(strings.ToUpper(firstNonEmptyString(props.Job.SourceType, "csv")))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 240, Col: 78}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 239, Col: 78}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 			if templ_7745c5c3_Err != nil {
@@ -399,7 +398,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var22 string
 			templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(props.Job.Currency)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 242, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 241, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 			if templ_7745c5c3_Err != nil {
@@ -412,7 +411,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var23 string
 			templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(FormatYearsSummary(props.Job.SelectedYears))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 244, Col: 56}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 243, Col: 56}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 			if templ_7745c5c3_Err != nil {
@@ -425,7 +424,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var24 string
 			templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(jobOptionsSummary(props.Job))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 246, Col: 41}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 245, Col: 41}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 			if templ_7745c5c3_Err != nil {
@@ -438,7 +437,7 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var25 string
 			templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(strings.Join(props.Job.SelectedCategories, ", "))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 248, Col: 61}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 247, Col: 61}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 			if templ_7745c5c3_Err != nil {
@@ -451,26 +450,13 @@ func JobDashboardPage(props JobDashboardProps) templ.Component {
 			var templ_7745c5c3_Var26 string
 			templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(FormatJobTimestamp(props.Job.CreatedAt))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 250, Col: 52}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 249, Col: 52}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</dd></dl></div></details></section><!-- Live Activity / Results Explorer Card --><section class=\"card card-flush\"><div class=\"tab-bar\"><div class=\"tab-list\" role=\"tablist\"><button type=\"button\" role=\"tab\" :aria-selected=\"activeTab === 'activity'\" @click=\"switchTab('activity')\" :class=\"{ 'is-active': activeTab === 'activity' }\" class=\"tab-btn\"><span>Live Activity</span> <span class=\"chip chip-neutral tabular-nums\" style=\"padding: 1px 7px; font-size: 0.7rem;\" x-text=\"feed.length\"></span></button> <button type=\"button\" role=\"tab\" :aria-selected=\"activeTab === 'explorer'\" @click=\"switchTab('explorer')\" :class=\"{ 'is-active': activeTab === 'explorer' }\" class=\"tab-btn\"><span>Results Explorer</span> <span class=\"chip chip-neutral tabular-nums\" style=\"padding: 1px 7px; font-size: 0.7rem;\" x-text=\"total\"></span></button></div></div><!-- Tab 1: Live Activity Feed --><div x-show=\"activeTab === 'activity'\" class=\"p-4 sm:p-5 stack\"><div class=\"flex flex-wrap items-center justify-between gap-2\"><div class=\"flex flex-wrap items-center gap-1.5\"><button type=\"button\" @click=\"feedFilter = 'all'\" :class=\"{ 'is-active': feedFilter === 'all' }\" class=\"pill-btn\"><span>All</span> <span class=\"pill-count\" x-text=\"feedCount('all')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'success'\" :class=\"{ 'is-active': feedFilter === 'success' }\" class=\"pill-btn\"><span>Success</span> <span class=\"pill-count\" x-text=\"feedCount('success')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'no_data'\" :class=\"{ 'is-active': feedFilter === 'no_data' }\" class=\"pill-btn\"><span>No Data</span> <span class=\"pill-count\" x-text=\"feedCount('no_data')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'failed'\" :class=\"{ 'is-active': feedFilter === 'failed' }\" class=\"pill-btn\"><span>Failed</span> <span class=\"pill-count\" x-text=\"feedCount('failed')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'log'\" :class=\"{ 'is-active': feedFilter === 'log' }\" class=\"pill-btn\"><span>Logs</span> <span class=\"pill-count\" x-text=\"feedCount('log')\"></span></button></div></div><div x-show=\"filteredFeed().length === 0\" class=\"empty-state inset-panel\"><strong x-text=\"feed.length === 0 ? 'Waiting for worker events' : 'No matching activity entries'\"></strong> <span x-show=\"feed.length === 0\">Processed companies and system events will stream here in real time.</span> <span x-show=\"feed.length > 0\">Switch filter above to view other event types.</span></div><div x-show=\"filteredFeed().length > 0\" class=\"feed-list max-h-[540px] overflow-y-auto custom-scrollbar\"><template x-for=\"(entry, idx) in filteredFeed()\" :key=\"idx\"><div class=\"feed-row\"><template x-if=\"entry.kind === 'item'\"><div class=\"flex items-center gap-2.5 min-w-0\"><span class=\"font-mono text-xs tabular-nums shrink-0\" style=\"color: var(--ink-muted);\" x-text=\"'#' + entry.row_index\"></span><template x-if=\"entry.mb\"><a :href=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var27 string
-			templ_7745c5c3_Var27, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("'/lookup?q=' + encodeURIComponent(entry.mb) + '&currency=%s'", url.QueryEscape(props.Job.Currency))).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/job_dashboard.templ`, Line: 326, Col: 132}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var27)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\" class=\"code-pill shrink-0\" style=\"color: var(--accent-blue);\" x-text=\"entry.mb\"></a></template><template x-if=\"!entry.mb\"><span class=\"code-pill shrink-0\">-</span></template><span class=\"font-medium truncate\" style=\"color: var(--ink-primary);\" x-text=\"entry.naziv || '-'\"></span></div></template><template x-if=\"entry.kind === 'item'\"><div class=\"flex items-center flex-wrap gap-2 shrink-0\"><span x-show=\"entry.message\" class=\"text-xs max-w-xs truncate\" style=\"color: var(--accent-red);\" :title=\"entry.message\" x-text=\"entry.message\"></span> <span class=\"chip\" :class=\"entry.from_cache ? 'chip-emerald' : 'chip-neutral'\" x-text=\"entry.from_cache ? 'Cache' : 'Live'\"></span> <span class=\"font-mono text-xs tabular-nums\" style=\"color: var(--ink-muted);\" x-text=\"entry.duration_ms + 'ms'\"></span> <span class=\"chip\" :class=\"badgeClass(entry.status)\"><span class=\"chip-dot\" aria-hidden=\"true\"></span> <span x-text=\"statusLabel(entry.status)\"></span></span></div></template><template x-if=\"entry.kind === 'log'\"><div class=\"flex items-center gap-2.5 min-w-0\"><span class=\"code-pill uppercase\" style=\"font-size: 0.7rem;\" x-text=\"entry.level || 'info'\"></span> <span style=\"color: var(--ink-primary);\" x-text=\"entry.message\"></span></div></template><template x-if=\"entry.kind === 'log'\"><span class=\"font-mono text-xs shrink-0\" style=\"color: var(--ink-muted);\" x-text=\"formatTimeShort(entry.timestamp)\"></span></template></div></template></div></div><!-- Tab 2: Results Explorer --><div x-show=\"activeTab === 'explorer'\" x-cloak class=\"p-4 sm:p-5\"><div id=\"explorer-container\"><div class=\"empty-state\"><strong>Loading results explorer…</strong> <span>Fetching scraped company records from SQLite.</span></div></div></div></section></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</dd></dl></div></details></section><!-- Live Activity / Results Explorer Card --><section class=\"card card-flush\"><div class=\"tab-bar\"><div class=\"tab-list\" role=\"tablist\"><button type=\"button\" role=\"tab\" :aria-selected=\"activeTab === 'activity'\" @click=\"switchTab('activity')\" :class=\"{ 'is-active': activeTab === 'activity' }\" class=\"tab-btn\"><span>Live Activity</span> <span class=\"chip chip-neutral tabular-nums\" style=\"padding: 1px 7px; font-size: 0.7rem;\" x-text=\"feed.length\"></span></button> <button type=\"button\" role=\"tab\" :aria-selected=\"activeTab === 'explorer'\" @click=\"switchTab('explorer')\" :class=\"{ 'is-active': activeTab === 'explorer' }\" class=\"tab-btn\"><span>Results Explorer</span> <span class=\"chip chip-neutral tabular-nums\" style=\"padding: 1px 7px; font-size: 0.7rem;\" x-text=\"total\"></span></button></div></div><!-- Tab 1: Live Activity Feed --><div x-show=\"activeTab === 'activity'\" class=\"p-4 sm:p-5 stack\"><div class=\"flex flex-wrap items-center justify-between gap-2\"><div class=\"flex flex-wrap items-center gap-1.5\"><button type=\"button\" @click=\"feedFilter = 'all'\" :class=\"{ 'is-active': feedFilter === 'all' }\" class=\"pill-btn\"><span>All</span> <span class=\"pill-count\" x-text=\"feedCount('all')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'success'\" :class=\"{ 'is-active': feedFilter === 'success' }\" class=\"pill-btn\"><span>Success</span> <span class=\"pill-count\" x-text=\"feedCount('success')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'no_data'\" :class=\"{ 'is-active': feedFilter === 'no_data' }\" class=\"pill-btn\"><span>No Data</span> <span class=\"pill-count\" x-text=\"feedCount('no_data')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'failed'\" :class=\"{ 'is-active': feedFilter === 'failed' }\" class=\"pill-btn\"><span>Failed</span> <span class=\"pill-count\" x-text=\"feedCount('failed')\"></span></button> <button type=\"button\" @click=\"feedFilter = 'log'\" :class=\"{ 'is-active': feedFilter === 'log' }\" class=\"pill-btn\"><span>Logs</span> <span class=\"pill-count\" x-text=\"feedCount('log')\"></span></button></div></div><div x-show=\"filteredFeed().length === 0\" class=\"empty-state inset-panel\"><strong x-text=\"feed.length === 0 ? 'Waiting for worker events' : 'No matching activity entries'\"></strong> <span x-show=\"feed.length === 0\">Processed companies and system events will stream here in real time.</span> <span x-show=\"feed.length > 0\">Switch filter above to view other event types.</span></div><div x-show=\"filteredFeed().length > 0\" class=\"feed-list max-h-[540px] overflow-y-auto custom-scrollbar\"><template x-for=\"(entry, idx) in filteredFeed()\" :key=\"idx\"><div class=\"feed-row\"><template x-if=\"entry.kind === 'item'\"><div class=\"flex items-center gap-2.5 min-w-0\"><span class=\"font-mono text-xs tabular-nums shrink-0\" style=\"color: var(--ink-muted);\" x-text=\"'#' + entry.row_index\"></span><template x-if=\"entry.mb\"><span class=\"code-pill shrink-0\" x-text=\"entry.mb\"></span></template><template x-if=\"!entry.mb\"><span class=\"code-pill shrink-0\">-</span></template><span class=\"font-medium truncate\" style=\"color: var(--ink-primary);\" x-text=\"entry.naziv || '-'\"></span></div></template><template x-if=\"entry.kind === 'item'\"><div class=\"flex items-center flex-wrap gap-2 shrink-0\"><span x-show=\"entry.message\" class=\"text-xs max-w-xs truncate\" style=\"color: var(--accent-red);\" :title=\"entry.message\" x-text=\"entry.message\"></span> <span class=\"chip\" :class=\"entry.from_cache ? 'chip-emerald' : 'chip-neutral'\" x-text=\"entry.from_cache ? 'Cache' : 'Live'\"></span> <span class=\"font-mono text-xs tabular-nums\" style=\"color: var(--ink-muted);\" x-text=\"entry.duration_ms + 'ms'\"></span> <span class=\"chip\" :class=\"badgeClass(entry.status)\"><span class=\"chip-dot\" aria-hidden=\"true\"></span> <span x-text=\"statusLabel(entry.status)\"></span></span></div></template><template x-if=\"entry.kind === 'log'\"><div class=\"flex items-center gap-2.5 min-w-0\"><span class=\"code-pill uppercase\" style=\"font-size: 0.7rem;\" x-text=\"entry.level || 'info'\"></span> <span style=\"color: var(--ink-primary);\" x-text=\"entry.message\"></span></div></template><template x-if=\"entry.kind === 'log'\"><span class=\"font-mono text-xs shrink-0\" style=\"color: var(--ink-muted);\" x-text=\"formatTimeShort(entry.timestamp)\"></span></template></div></template></div></div><!-- Tab 2: Results Explorer --><div x-show=\"activeTab === 'explorer'\" x-cloak class=\"p-4 sm:p-5\"><div id=\"explorer-container\"><div class=\"empty-state\"><strong>Loading results explorer…</strong> <span>Fetching scraped company records from SQLite.</span></div></div></div></section></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

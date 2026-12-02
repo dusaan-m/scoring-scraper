@@ -53,7 +53,7 @@ func WorkspacePage(props WorkspaceProps) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" @workspace:configured.window=\"configured = true\" class=\"stack\"><!-- Page Header --><div class=\"page-header\"><div><h1 class=\"page-title\">New Scrape Workspace</h1><p class=\"page-subtitle\">Upload a company list, paste identifiers, or inspect a single company before running a batch.</p></div><a href=\"/example-csv\" download=\"Pretraga_8.7.2025._12_09.csv\" class=\"btn btn-secondary btn-compact self-start sm:self-auto\"><svg class=\"h-3.5 w-3.5\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4\"></path></svg> <span>Example CSV</span></a></div><!-- Active & Queued Jobs Strip -->")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" @workspace:configured.window=\"configured = true\" class=\"stack\"><!-- Page Header --><div class=\"page-header\"><div><h1 class=\"page-title\">New Scrape Workspace</h1><p class=\"page-subtitle\">Upload a company list or paste identifiers to configure and run a batch scrape.</p></div><a href=\"/example-csv\" download=\"Pretraga_8.7.2025._12_09.csv\" class=\"btn btn-secondary btn-compact self-start sm:self-auto\"><svg class=\"h-3.5 w-3.5\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4\"></path></svg> <span>Example CSV</span></a></div><!-- Active & Queued Jobs Strip -->")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -244,14 +244,14 @@ func WorkspacePage(props WorkspaceProps) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<!-- Dynamic 3-Stage Workflow Stepper --><ol class=\"stage-timeline\" aria-label=\"Scrape workflow stages\"><li :class=\"configured ? 'stage-pill is-done' : 'stage-pill is-active'\"><span class=\"stage-dot\" aria-hidden=\"true\"></span> <span>1. Input Source</span></li><li :class=\"configured ? 'stage-pill is-done' : 'stage-pill'\"><span class=\"stage-dot\" aria-hidden=\"true\"></span> <span>2. Validate &amp; Map</span></li><li :class=\"configured ? 'stage-pill is-active' : 'stage-pill'\"><span class=\"stage-dot\" aria-hidden=\"true\"></span> <span>3. Configure &amp; Launch</span></li></ol><!-- Step 1: Input Source Card --><section class=\"card\" aria-labelledby=\"input-source-heading\"><div class=\"card-header\"><div><h2 id=\"input-source-heading\" class=\"card-title\">Input Source</h2><p class=\"card-subtitle\">Provide an Excel/CSV list of companies, paste rows directly, or inspect one company.</p></div><div class=\"segmented\" role=\"tablist\" aria-label=\"Input source mode\"><button type=\"button\" role=\"tab\" :aria-selected=\"inputTab === 'upload'\" @click=\"inputTab = 'upload'\" :class=\"{ 'is-active': inputTab === 'upload' }\" class=\"segmented-btn\">Upload CSV / XLSX</button> <button type=\"button\" role=\"tab\" :aria-selected=\"inputTab === 'paste'\" @click=\"inputTab = 'paste'\" :class=\"{ 'is-active': inputTab === 'paste' }\" class=\"segmented-btn\">Direct Paste</button> <button type=\"button\" role=\"tab\" :aria-selected=\"inputTab === 'lookup'\" @click=\"inputTab = 'lookup'\" :class=\"{ 'is-active': inputTab === 'lookup' }\" class=\"segmented-btn\">Quick Lookup</button></div></div><!-- Tab 1: File Upload --><div x-show=\"inputTab === 'upload'\"><form hx-post=\"/workspace/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#configure-container\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"stack\"><input type=\"hidden\" name=\"_csrf\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<!-- Dynamic 3-Stage Workflow Stepper --><ol class=\"stage-timeline\" aria-label=\"Scrape workflow stages\"><li :class=\"configured ? 'stage-pill is-done' : 'stage-pill is-active'\"><span class=\"stage-dot\" aria-hidden=\"true\"></span> <span>1. Input Source</span></li><li :class=\"configured ? 'stage-pill is-done' : 'stage-pill'\"><span class=\"stage-dot\" aria-hidden=\"true\"></span> <span>2. Validate &amp; Map</span></li><li :class=\"configured ? 'stage-pill is-active' : 'stage-pill'\"><span class=\"stage-dot\" aria-hidden=\"true\"></span> <span>3. Configure &amp; Launch</span></li></ol><!-- Step 1: Input Source Card --><section class=\"card\" aria-labelledby=\"input-source-heading\"><div class=\"card-header\"><div><h2 id=\"input-source-heading\" class=\"card-title\">Input Source</h2><p class=\"card-subtitle\">Provide an Excel/CSV list of companies or paste rows directly.</p></div><div class=\"segmented\" role=\"tablist\" aria-label=\"Input source mode\"><button type=\"button\" role=\"tab\" :aria-selected=\"inputTab === 'upload'\" @click=\"inputTab = 'upload'\" :class=\"{ 'is-active': inputTab === 'upload' }\" class=\"segmented-btn\">Upload CSV / XLSX</button> <button type=\"button\" role=\"tab\" :aria-selected=\"inputTab === 'paste'\" @click=\"inputTab = 'paste'\" :class=\"{ 'is-active': inputTab === 'paste' }\" class=\"segmented-btn\">Direct Paste</button></div></div><!-- Tab 1: File Upload --><div x-show=\"inputTab === 'upload'\"><form hx-post=\"/workspace/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#configure-container\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"stack\"><input type=\"hidden\" name=\"_csrf\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var14 string
 			templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.Layout.CSRFToken).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 160, Col: 70}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 150, Col: 70}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
 			if templ_7745c5c3_Err != nil {
@@ -264,7 +264,7 @@ func WorkspacePage(props WorkspaceProps) templ.Component {
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.Layout.CSRFToken).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 226, Col: 70}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 216, Col: 70}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 			if templ_7745c5c3_Err != nil {
@@ -277,26 +277,13 @@ func WorkspacePage(props WorkspaceProps) templ.Component {
 			var templ_7745c5c3_Var16 string
 			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(props.PasteValue)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 247, Col: 26}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 237, Col: 26}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</textarea> <span class=\"field-hint\">Separated by newlines, commas, semicolons, or tabs (copied straight from Excel or Google Sheets works too).</span></div><div class=\"actions-end\"><button type=\"submit\" class=\"btn btn-primary\"><span>Parse &amp; Validate</span> <span id=\"paste-spinner\" class=\"htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent\"></span></button></div></form></div><!-- Tab 3: Inline Quick Lookup --><div x-show=\"inputTab === 'lookup'\" x-cloak class=\"stack\"><form hx-post=\"/lookup/search\" hx-target=\"#workspace-lookup-results\" hx-swap=\"innerHTML\" hx-indicator=\"#ws-lookup-spinner\" class=\"flex flex-col md:flex-row md:items-center gap-2.5\"><input type=\"hidden\" name=\"_csrf\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var17 string
-			templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.Layout.CSRFToken).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/workspace.templ`, Line: 270, Col: 70}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\"><div class=\"input-action-row flex-1\"><input id=\"ws-lookup-query\" type=\"text\" name=\"query\" required placeholder=\"Enter 8-digit MB (e.g. 06186688) or company name...\"> <button type=\"button\" class=\"btn btn-secondary btn-compact\" style=\"min-height: 38px;\" data-paste-target=\"ws-lookup-query\">Paste</button> <button type=\"button\" class=\"btn btn-ghost btn-compact\" style=\"min-height: 38px;\" data-clear-target=\"ws-lookup-query\">Clear</button></div><div class=\"flex items-center gap-2 shrink-0\"><select name=\"currency\" aria-label=\"Currency\" style=\"width: auto; min-width: 86px;\"><option value=\"EUR\" selected>EUR</option> <option value=\"RSD\">RSD</option> <option value=\"USD\">USD</option></select> <button type=\"submit\" class=\"btn btn-primary\"><span>Lookup</span> <span id=\"ws-lookup-spinner\" class=\"htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent\"></span></button> <a href=\"/lookup\" class=\"btn btn-ghost\">Full Lookup &rarr;</a></div></form><div id=\"workspace-lookup-results\"></div></div></section><!-- Step 2: Validation & Configuration Container (HTMX Target) --><div id=\"configure-container\" class=\"stack\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</textarea> <span class=\"field-hint\">Separated by newlines, commas, semicolons, or tabs (copied straight from Excel or Google Sheets works too).</span></div><div class=\"actions-end\"><button type=\"submit\" class=\"btn btn-primary\"><span>Parse &amp; Validate</span> <span id=\"paste-spinner\" class=\"htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent\"></span></button></div></form></div></section><!-- Step 2: Validation & Configuration Container (HTMX Target) --><div id=\"configure-container\" class=\"stack\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -312,7 +299,7 @@ func WorkspacePage(props WorkspaceProps) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

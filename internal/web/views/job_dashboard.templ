@@ -2,7 +2,6 @@ package views
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 	"github.com/dusaan-m/scoring-scraper/internal/domain"
 )
@@ -322,12 +321,10 @@ templ JobDashboardPage(props JobDashboardProps) {
 									<div class="flex items-center gap-2.5 min-w-0">
 										<span class="font-mono text-xs tabular-nums shrink-0" style="color: var(--ink-muted);" x-text="'#' + entry.row_index"></span>
 										<template x-if="entry.mb">
-											<a
-												:href={ fmt.Sprintf("'/lookup?q=' + encodeURIComponent(entry.mb) + '&currency=%s'", url.QueryEscape(props.Job.Currency)) }
+											<span
 												class="code-pill shrink-0"
-												style="color: var(--accent-blue);"
 												x-text="entry.mb"
-											></a>
+											></span>
 										</template>
 										<template x-if="!entry.mb">
 											<span class="code-pill shrink-0">-</span>

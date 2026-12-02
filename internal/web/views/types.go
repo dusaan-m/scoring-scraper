@@ -214,58 +214,6 @@ type JobHistoryProps struct {
 	TotalJobs    int
 }
 
-type LookupMetricRow struct {
-	Key          string
-	EnglishName  string
-	Tooltip      string
-	ValuesByYear map[int]string
-}
-
-type LookupGroupSection struct {
-	GroupName string
-	Rows      []LookupMetricRow
-}
-
-type LookupAnalyticsVM struct {
-	Available       bool
-	RevenueCAGR     string
-	EBITDACAGR      string
-	AvgRevenue      string
-	AvgEBITDA       string
-	AvgEBITDAMargin string
-	AvgEmployees    string
-	LatestRevYoY    string
-	LatestEBITDAYoY string
-	AnomalyFlags    []string
-}
-
-type LookupResultProps struct {
-	Query           string
-	Currency        string
-	ResolvedName    string
-	FullName        string
-	MB              string
-	PIB             string
-	CompanyURL      string
-	FromCache       bool
-	FetchedAt       string
-	Warnings        []string
-	Years           []int
-	SkraceniGroups  []LookupGroupSection
-	KompletniGroups []LookupGroupSection
-	Network         domain.NetworkData
-	Analytics       LookupAnalyticsVM
-	Error           string
-}
-
-type LookupPageProps struct {
-	Layout        LayoutProps
-	Query         string
-	Currency      string
-	ForceFresh    bool
-	InitialResult *LookupResultProps
-}
-
 // AvailableYears returns selectable financial statement years in descending order.
 func AvailableYears(now time.Time) []int {
 	if now.IsZero() {

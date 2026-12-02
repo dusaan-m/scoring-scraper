@@ -965,57 +965,10 @@ func TestPauseResumeAndPartialOnDemandDownload(t *testing.T) {
 	}
 }
 
-func TestQuickLookupCacheAndExcelExport(t *testing.T) {
+func TestExampleCSVDownload(t *testing.T) {
 	mock := &mockScraperClient{}
 	env := newFullWebTestEnv(t, mock)
 
-	// 1st lookup -> live scrape + caches in SQLite
-	form := url.Values{"query": {"06186688"}, "currency": {"EUR"}}
-	req1 := httptest.NewRequest(http.MethodPost, "http://localhost:8080/lookup/search", strings.NewReader(form.Encode()))
-	addAuthAndCSRF(t, req1, env.sessions, "alice", "pw", "alice@example.com")
-	req1.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec1 := httptest.NewRecorder()
-	env.router.ServeHTTP(rec1, req1)
-
-	if rec1.Code != http.StatusOK {
-		t.Fatalf("POST /lookup/search (1st) = %d: %s", rec1.Code, rec1.Body.String())
-	}
-	body1 := rec1.Body.String()
-	if !strings.Contains(body1, "Live Fetch") || !strings.Contains(body1, "Marko Petrovic") || !strings.Contains(body1, "Jelena Jovanovic") {
-		t.Fatalf("lookup result missing expected live data")
-	}
-	if mock.scrapeCalls.Load() != 1 {
-		t.Fatalf("scrapeCalls = %d, want 1", mock.scrapeCalls.Load())
-	}
-
-	// 2nd lookup -> hits SQLite cache without calling live scraper
-	req2 := httptest.NewRequest(http.MethodPost, "http://localhost:8080/lookup/search", strings.NewReader(form.Encode()))
-	addAuthAndCSRF(t, req2, env.sessions, "alice", "pw", "alice@example.com")
-	req2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec2 := httptest.NewRecorder()
-	env.router.ServeHTTP(rec2, req2)
-	if rec2.Code != http.StatusOK || !strings.Contains(rec2.Body.String(), "Cached") {
-		t.Fatalf("POST /lookup/search (2nd) did not hit cache: %d", rec2.Code)
-	}
-	if mock.scrapeCalls.Load() != 1 {
-		t.Fatalf("cached lookup called scraper again: calls=%d", mock.scrapeCalls.Load())
-	}
-
-	// Single-company Excel export
-	expReq := httptest.NewRequest(http.MethodGet, "/lookup/export?q=06186688&currency=EUR", nil)
-	addAuthAndCSRF(t, expReq, env.sessions, "alice", "pw", "alice@example.com")
-	expRec := httptest.NewRecorder()
-	env.router.ServeHTTP(expRec, expReq)
-	if expRec.Code != http.StatusOK || !strings.Contains(expRec.Header().Get("Content-Type"), "spreadsheetml") {
-		t.Fatalf("GET /lookup/export = %d", expRec.Code)
-	}
-	wb, err := excelize.OpenReader(bytes.NewReader(expRec.Body.Bytes()))
-	if err != nil {
-		t.Fatalf("invalid single-company xlsx: %v", err)
-	}
-	_ = wb.Close()
-
-	// Example CSV download
 	csvReq := httptest.NewRequest(http.MethodGet, "/example-csv", nil)
 	addAuthAndCSRF(t, csvReq, env.sessions, "alice", "pw", "alice@example.com")
 	csvRec := httptest.NewRecorder()

@@ -274,34 +274,16 @@ templ ExplorerPartial(props ExplorerProps) {
 							<tr>
 								<td class="sticky-col font-mono whitespace-nowrap">
 									if row.MB != "" {
-										<a
-											href={ templ.URL("/lookup?q=" + url.QueryEscape(row.MB) + "&currency=" + url.QueryEscape(props.Currency)) }
-										>
-											{ row.MB }
-										</a>
+										<span>{ row.MB }</span>
 									} else {
 										<span style="color: var(--ink-muted);">-</span>
 									}
 								</td>
 								<td class="max-w-[240px] truncate font-medium">
 									if row.Naziv != "" {
-										if row.MB != "" {
-											<a
-												href={ templ.URL("/lookup?q=" + url.QueryEscape(row.MB) + "&currency=" + url.QueryEscape(props.Currency)) }
-												style="color: var(--ink-primary);"
-												title={ row.Naziv }
-											>
-												{ row.Naziv }
-											</a>
-										} else {
-											<a
-												href={ templ.URL("/lookup?q=" + url.QueryEscape(row.Naziv) + "&currency=" + url.QueryEscape(props.Currency)) }
-												style="color: var(--ink-primary);"
-												title={ row.Naziv }
-											>
-												{ row.Naziv }
-											</a>
-										}
+										<span style="color: var(--ink-primary);" title={ row.Naziv }>
+											{ row.Naziv }
+										</span>
 									} else {
 										<span style="color: var(--ink-muted);">-</span>
 									}

@@ -89,7 +89,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	router.Group(func(protected chi.Router) {
 		protected.Use(AuthRequired)
 
-		// HTML Workspace, Job Dashboards, Explorer, History, Presets, Lookup, Downloads
+		// HTML Workspace, Job Dashboards, Explorer, History, Presets, Downloads
 		protected.Get("/", srv.handleWorkspaceGet)
 		protected.Post("/workspace/upload", srv.handleWorkspaceUpload)
 		protected.Post("/workspace/paste", srv.handleWorkspacePaste)
@@ -111,10 +111,6 @@ func NewRouter(deps Dependencies) http.Handler {
 		protected.Post("/jobs/{id}/retry-failed", srv.handleJobRetryFailedPost)
 		protected.Delete("/jobs/{id}", srv.handleJobDelete)
 		protected.Get("/jobs/{id}/explorer", srv.handleJobExplorerGet)
-
-		protected.Get("/lookup", srv.handleLookupGet)
-		protected.Post("/lookup/search", srv.handleLookupSearchPost)
-		protected.Get("/lookup/export", srv.handleLookupExportGet)
 
 		protected.Get("/download/{id}", srv.handleDownloadGet)
 		protected.Get("/example-csv", srv.handleExampleCSVGet)

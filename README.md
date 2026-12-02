@@ -16,7 +16,6 @@ scoring.rs, tracks scraping jobs, and exports the results.
   32 bytes.
 - **Live web UI:** server-rendered `templ` pages with HTMX, Tailwind CSS v4,
   and Server-Sent Events (SSE) for job updates.
-- **Quick Lookup:** look up an individual company and download its results.
 - **Job History:** inspect prior jobs, retry failed companies, and resume
   interrupted jobs from their persisted checkpoints.
 - **Flexible input:** upload CSV or XLSX files, or paste identifiers or
