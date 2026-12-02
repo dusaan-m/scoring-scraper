@@ -23,6 +23,7 @@ import (
 	"github.com/dusaan-m/scoring-scraper/internal/config"
 	"github.com/dusaan-m/scoring-scraper/internal/crypto"
 	"github.com/dusaan-m/scoring-scraper/internal/domain"
+	"github.com/dusaan-m/scoring-scraper/internal/email"
 	"github.com/dusaan-m/scoring-scraper/internal/scraper"
 	"github.com/dusaan-m/scoring-scraper/internal/store"
 	"github.com/dusaan-m/scoring-scraper/internal/worker"
@@ -129,7 +130,21 @@ type webTestEnv struct {
 	client   *mockScraperClient
 }
 
+type stubSMTPChecker struct {
+	status email.SMTPStatus
+}
+
+func (s stubSMTPChecker) SMTPStatus() email.SMTPStatus {
+	return s.status
+}
+
 func newFullWebTestEnv(t *testing.T, mockClient *mockScraperClient) *webTestEnv {
+	return newFullWebTestEnvWithSMTP(t, mockClient, stubSMTPChecker{
+		status: email.SMTPStatus{Configured: true, Verified: true, Ready: true},
+	})
+}
+
+func newFullWebTestEnvWithSMTP(t *testing.T, mockClient *mockScraperClient, smtpChecker SMTPChecker) *webTestEnv {
 	t.Helper()
 	dataDir := t.TempDir()
 	dataStore, err := store.Open(filepath.Join(dataDir, "test.db"))
@@ -190,6 +205,7 @@ func newFullWebTestEnv(t *testing.T, mockClient *mockScraperClient) *webTestEnv 
 		Sessions:      sessions,
 		Hub:           hub,
 		Manager:       mgr,
+		SMTP:          smtpChecker,
 		ClientFactory: factory,
 	})
 
@@ -1187,6 +1203,118 @@ func TestOptionalEmailLoginAndJobSubmission(t *testing.T) {
 	}
 	if job.EmailSettings.Enabled || len(job.DeliveryEmails) != 0 {
 		t.Fatalf("expected no email delivery on job, got enabled=%v delivery=%v", job.EmailSettings.Enabled, job.DeliveryEmails)
+	}
+}
+
+func TestSMTPUnavailableDisablesEmailOptionAndRejectsEmailJobs(t *testing.T) {
+	cases := []struct {
+		name           string
+		checker        SMTPChecker
+		wantChip       string
+		wantDisabled   bool
+		wantSubmitCode int
+	}{
+		{
+			name:           "unconfigured",
+			checker:        nil,
+			wantChip:       "SMTP unconfigured",
+			wantDisabled:   true,
+			wantSubmitCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name: "verification_failed",
+			checker: stubSMTPChecker{
+				status: email.SMTPStatus{
+					Configured: true,
+					Verified:   false,
+					Ready:      false,
+					Reason:     "SMTP server connection or authentication failed",
+				},
+			},
+			wantChip:       "SMTP check failed",
+			wantDisabled:   true,
+			wantSubmitCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name: "verified_ready",
+			checker: stubSMTPChecker{
+				status: email.SMTPStatus{
+					Configured: true,
+					Verified:   true,
+					Ready:      true,
+				},
+			},
+			wantChip:       "",
+			wantDisabled:   false,
+			wantSubmitCode: http.StatusOK,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newFullWebTestEnvWithSMTP(t, nil, tc.checker)
+
+			pasteForm := url.Values{"paste_data": {"MB,Naziv\n17123456,Alpha\n"}}
+			pasteReq := httptest.NewRequest(http.MethodPost, "http://localhost:8080/workspace/paste", strings.NewReader(pasteForm.Encode()))
+			addAuthAndCSRF(t, pasteReq, env.sessions, "alice", "pw", "")
+			pasteReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			pasteRec := httptest.NewRecorder()
+			env.router.ServeHTTP(pasteRec, pasteReq)
+			if pasteRec.Code != http.StatusOK {
+				t.Fatalf("POST /workspace/paste = %d: %s", pasteRec.Code, pasteRec.Body.String())
+			}
+
+			body := pasteRec.Body.String()
+			if tc.wantDisabled {
+				if !strings.Contains(body, `toggle-row is-disabled`) {
+					t.Fatalf("expected disabled toggle-row class in configure HTML")
+				}
+				if !strings.Contains(body, `x-model="emailEnabled" disabled`) {
+					t.Fatalf("expected disabled attribute on emailEnabled checkbox")
+				}
+				if tc.wantChip != "" && !strings.Contains(body, tc.wantChip) {
+					t.Fatalf("expected chip %q in configure HTML", tc.wantChip)
+				}
+				if !strings.Contains(body, `"smtp_configured":false`) {
+					t.Fatalf("expected smtp_configured=false in configure init data")
+				}
+			} else {
+				if strings.Contains(body, `toggle-row is-disabled`) {
+					t.Fatalf("did not expect disabled toggle-row class when SMTP is ready")
+				}
+				if strings.Contains(body, `x-model="emailEnabled" disabled`) {
+					t.Fatalf("did not expect disabled attribute when SMTP is ready")
+				}
+				if !strings.Contains(body, `"smtp_configured":true`) {
+					t.Fatalf("expected smtp_configured=true in configure init data")
+				}
+			}
+
+			uploadID := extractRegex(t, body, `name="upload_id" value="([^"]+)"`)
+			if uploadID == "" {
+				t.Fatalf("missing upload_id")
+			}
+
+			jobForm := url.Values{
+				"upload_id":        {uploadID},
+				"mb_column":        {"MB"},
+				"naziv_column":     {"Naziv"},
+				"currency":         {"EUR"},
+				"years":            {"2024"},
+				"categories":       {"Poslovni prihodi"},
+				"email_enabled":    {"true"},
+				"email_recipients": {"alice@example.com"},
+			}
+			submitReq := httptest.NewRequest(http.MethodPost, "http://localhost:8080/jobs", strings.NewReader(jobForm.Encode()))
+			addAuthAndCSRF(t, submitReq, env.sessions, "alice", "pw", "")
+			submitReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			submitReq.Header.Set("HX-Request", "true")
+			submitRec := httptest.NewRecorder()
+			env.router.ServeHTTP(submitRec, submitReq)
+			if submitRec.Code != tc.wantSubmitCode {
+				t.Fatalf("POST /jobs = %d, want %d: %s", submitRec.Code, tc.wantSubmitCode, submitRec.Body.String())
+			}
+		})
 	}
 }
 

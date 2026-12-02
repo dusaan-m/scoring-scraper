@@ -9,6 +9,7 @@ import (
 
 	"github.com/dusaan-m/scoring-scraper/internal/config"
 	"github.com/dusaan-m/scoring-scraper/internal/crypto"
+	"github.com/dusaan-m/scoring-scraper/internal/email"
 	"github.com/dusaan-m/scoring-scraper/internal/store"
 	"github.com/dusaan-m/scoring-scraper/internal/web/assets"
 	"github.com/dusaan-m/scoring-scraper/internal/web/views"
@@ -17,6 +18,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
+// SMTPChecker reports whether SMTP delivery is configured and verified ready.
+type SMTPChecker interface {
+	SMTPStatus() email.SMTPStatus
+}
+
 type Dependencies struct {
 	Config        config.Config
 	Logger        *slog.Logger
@@ -24,6 +30,7 @@ type Dependencies struct {
 	Sessions      *crypto.SessionManager
 	Hub           *worker.Hub
 	Manager       *worker.Manager
+	SMTP          SMTPChecker
 	ClientFactory worker.ClientFactory
 }
 

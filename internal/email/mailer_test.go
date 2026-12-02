@@ -177,6 +177,12 @@ func TestShouldNotifyAndValidationErrors(t *testing.T) {
 	}, StatusSuccess); err != nil {
 		t.Fatalf("disabled notification should no-op without error, got %v", err)
 	}
+	if status := unconfigured.SMTPStatus(); status.Configured || status.Ready {
+		t.Fatalf("unconfigured SMTPStatus = %+v, want Configured=false Ready=false", status)
+	}
+	if err := unconfigured.Verify(context.Background()); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("unconfigured Verify error = %v, want ErrNotConfigured", err)
+	}
 
 	err = mailer.SendJobNotification(context.Background(), domain.Job{
 		ID:            "job-no-rcpt",
@@ -205,6 +211,44 @@ func TestSMTPConfigLogValueRedactsPassword(t *testing.T) {
 	}
 	if !strings.Contains(output, "[REDACTED]") {
 		t.Fatalf("log output missing [REDACTED]: %s", output)
+	}
+}
+
+func TestMailerVerifySuccessAndAuthFailure(t *testing.T) {
+	srv := newMockSMTPServer(t)
+
+	okMailer := NewMailer(SMTPConfig{
+		Host:    srv.host,
+		Port:    srv.port,
+		User:    "smtp-user",
+		Pass:    "good-pass",
+		From:    "scraper@example.com",
+		TLS:     false,
+		Timeout: 5 * time.Second,
+	})
+	if err := okMailer.Verify(context.Background()); err != nil {
+		t.Fatalf("Verify with valid auth failed: %v", err)
+	}
+	if st := okMailer.SMTPStatus(); !st.Configured || !st.Verified || !st.Ready || st.Reason != "" {
+		t.Fatalf("unexpected ready SMTPStatus: %+v", st)
+	}
+
+	srv.setRejectAuth("534 5.7.9 Application-specific password required")
+	badMailer := NewMailer(SMTPConfig{
+		Host:    srv.host,
+		Port:    srv.port,
+		User:    "smtp-user",
+		Pass:    "regular-pass",
+		From:    "scraper@example.com",
+		TLS:     false,
+		Timeout: 5 * time.Second,
+	})
+	if err := badMailer.Verify(context.Background()); err == nil {
+		t.Fatalf("expected Verify to fail when SMTP rejects AUTH")
+	}
+	st := badMailer.SMTPStatus()
+	if !st.Configured || st.Verified || st.Ready || st.Reason == "" {
+		t.Fatalf("unexpected failed SMTPStatus: %+v", st)
 	}
 }
 
@@ -389,6 +433,7 @@ type mockSMTPServer struct {
 	port int
 
 	mu         sync.Mutex
+	rejectAuth string
 	rejectData string
 	captured   []capturedSMTPMessage
 }
@@ -431,6 +476,12 @@ func newMockSMTPServer(t *testing.T) *mockSMTPServer {
 		wg.Wait()
 	})
 	return srv
+}
+
+func (s *mockSMTPServer) setRejectAuth(msg string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rejectAuth = msg
 }
 
 func (s *mockSMTPServer) setRejectData(msg string) {
@@ -495,6 +546,13 @@ func (s *mockSMTPServer) handleConn(conn net.Conn) {
 			}
 			current.authUser = parts[1]
 			current.authPass = parts[2]
+			s.mu.Lock()
+			rejectAuth := s.rejectAuth
+			s.mu.Unlock()
+			if rejectAuth != "" {
+				writeLine(rejectAuth)
+				continue
+			}
 			writeLine("235 2.7.0 Authentication successful")
 		case strings.HasPrefix(upper, "MAIL FROM:"):
 			current.from = extractEnvelopeAddr(line[len("MAIL FROM:"):])

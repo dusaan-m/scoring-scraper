@@ -1131,12 +1131,177 @@ func ConfigureSection(props ConfigureProps) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if !props.SMTPConfigured {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "<span class=\"chip chip-neutral\">SMTP unconfigured</span>")
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "<span class=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var55 = []any{"chip", templ.KV("chip-amber", props.SMTPUnavailableLabel == "SMTP check failed"), templ.KV("chip-neutral", props.SMTPUnavailableLabel != "SMTP check failed")}
+				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var55...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var56 string
+				templ_7745c5c3_Var56, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var55).String()).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 1, Col: 0}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var56)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 117, "\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if props.SMTPUnavailableLabel != "" {
+				var templ_7745c5c3_Var57 string
+				templ_7745c5c3_Var57, templ_7745c5c3_Err = templ.JoinStringErrs(props.SMTPUnavailableLabel)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 575, Col: 35}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var57))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			} else {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "SMTP unconfigured")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 117, "</div><div><label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Enrich original file</span> <span class=\"field-hint\">Preserve all extra columns from your input (PIB, municipality, activity code, etc.) alongside scraped metrics.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"enrichOriginal\"></label> <label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Derived analytical metrics</span> <span class=\"field-hint\">Compute YoY growth %, Revenue/EBITDA CAGR, multi-year averages, and anomaly flags when 2+ years are selected.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"includeDerived\" @change=\"includeDerivedTouched = true\"></label> <label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Force fresh scrape (bypass cache)</span> <span class=\"field-hint\">Ignore cached SQLite records and fetch live data from scoring.rs for every company.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"forceFresh\" @change=\"scheduleETA()\"></label> <label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Email notification with Excel workbook</span> <span class=\"field-hint\">Attach the exported multi-sheet Excel workbook when the job finishes.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"emailEnabled\"></label><div x-show=\"emailEnabled\" x-cloak class=\"inset-panel stack mt-2\" style=\"gap: 10px;\"><div class=\"field\"><label for=\"email-recipients-input\" class=\"text-xs\">Recipient email(s) (comma-separated)</label> <input id=\"email-recipients-input\" type=\"text\" x-model=\"emailRecipients\" placeholder=\"analyst@example.com, team@example.com\" class=\"input-compact\"></div><div class=\"flex flex-wrap gap-4 text-xs\" style=\"color: var(--ink-secondary);\"><label class=\"inline-flex items-center gap-1.5 cursor-pointer\"><input type=\"checkbox\" x-model=\"emailOnSuccess\" class=\"h-3.5 w-3.5\"> <span>On completion</span></label> <label class=\"inline-flex items-center gap-1.5 cursor-pointer\"><input type=\"checkbox\" x-model=\"emailOnFailure\" class=\"h-3.5 w-3.5\"> <span>On failure</span></label> <label class=\"inline-flex items-center gap-1.5 cursor-pointer\"><input type=\"checkbox\" x-model=\"emailOnCancel\" class=\"h-3.5 w-3.5\"> <span>On cancellation</span></label></div></div></div></section><!-- Estimate & Launch Card --><section class=\"card stack\" aria-labelledby=\"launch-heading\"><div class=\"card-header\" style=\"margin-bottom: 0;\"><div><h2 id=\"launch-heading\" class=\"card-title\">Estimate &amp; Launch</h2><p class=\"card-subtitle\">Cache-aware runtime estimate based on your selected companies and metrics.</p></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 121, "</div><div><label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Enrich original file</span> <span class=\"field-hint\">Preserve all extra columns from your input (PIB, municipality, activity code, etc.) alongside scraped metrics.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"enrichOriginal\"></label> <label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Derived analytical metrics</span> <span class=\"field-hint\">Compute YoY growth %, Revenue/EBITDA CAGR, multi-year averages, and anomaly flags when 2+ years are selected.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"includeDerived\" @change=\"includeDerivedTouched = true\"></label> <label class=\"toggle-row\"><span class=\"toggle-copy\"><span class=\"toggle-title\">Force fresh scrape (bypass cache)</span> <span class=\"field-hint\">Ignore cached SQLite records and fetch live data from scoring.rs for every company.</span></span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"forceFresh\" @change=\"scheduleETA()\"></label> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 122, "<label class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var58 = []any{"toggle-row", templ.KV("is-disabled", !props.SMTPConfigured)}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var58...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var59 string
+			templ_7745c5c3_Var59, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var58).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var59)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 123, "\" title=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var60 string
+			templ_7745c5c3_Var60, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.SMTPUnavailableReason).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 610, Col: 40}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var60)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 125, "><span class=\"toggle-copy\"><span class=\"toggle-title\">Email notification with Excel workbook</span> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if props.SMTPConfigured {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "<span class=\"field-hint\">Attach the exported multi-sheet Excel workbook when the job finishes.</span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		} else if props.SMTPUnavailableReason != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<span class=\"field-hint\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var61 string
+			templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinStringErrs(props.SMTPUnavailableReason)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 617, Col: 61}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var61))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, "</span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		} else {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "<span class=\"field-hint\">Unavailable — SMTP server is not configured.</span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "</span> <input type=\"checkbox\" class=\"toggle-switch\" x-model=\"emailEnabled\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if !props.SMTPConfigured {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, " disabled")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, " aria-disabled=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var62 string
+		templ_7745c5c3_Var62, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("%t", !props.SMTPConfigured)).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 627, Col: 62}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var62)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, "\"></label><div x-show=\"smtpConfigured && emailEnabled\" x-cloak class=\"inset-panel stack mt-2\" style=\"gap: 10px;\"><div class=\"field\"><label for=\"email-recipients-input\" class=\"text-xs\">Recipient email(s) (comma-separated)</label> <input id=\"email-recipients-input\" type=\"text\" x-model=\"emailRecipients\" placeholder=\"analyst@example.com, team@example.com\" class=\"input-compact\"></div><div class=\"flex flex-wrap gap-4 text-xs\" style=\"color: var(--ink-secondary);\"><label class=\"inline-flex items-center gap-1.5 cursor-pointer\"><input type=\"checkbox\" x-model=\"emailOnSuccess\" class=\"h-3.5 w-3.5\"> <span>On completion</span></label> <label class=\"inline-flex items-center gap-1.5 cursor-pointer\"><input type=\"checkbox\" x-model=\"emailOnFailure\" class=\"h-3.5 w-3.5\"> <span>On failure</span></label> <label class=\"inline-flex items-center gap-1.5 cursor-pointer\"><input type=\"checkbox\" x-model=\"emailOnCancel\" class=\"h-3.5 w-3.5\"> <span>On cancellation</span></label></div></div></div></section><!-- Estimate & Launch Card --><section class=\"card stack\" aria-labelledby=\"launch-heading\"><div class=\"card-header\" style=\"margin-bottom: 0;\"><div><h2 id=\"launch-heading\" class=\"card-title\">Estimate &amp; Launch</h2><p class=\"card-subtitle\">Cache-aware runtime estimate based on your selected companies and metrics.</p></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1144,33 +1309,33 @@ func ConfigureSection(props ConfigureProps) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div id=\"job-submit-error\"></div><form method=\"post\" action=\"/jobs\" hx-post=\"/jobs\" hx-target=\"#job-submit-error\" hx-swap=\"innerHTML\" hx-indicator=\"#start-job-spinner\" class=\"flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3\"><input type=\"hidden\" name=\"_csrf\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "<div id=\"job-submit-error\"></div><form method=\"post\" action=\"/jobs\" hx-post=\"/jobs\" hx-target=\"#job-submit-error\" hx-swap=\"innerHTML\" hx-indicator=\"#start-job-spinner\" class=\"flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3\"><input type=\"hidden\" name=\"_csrf\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var55 string
-		templ_7745c5c3_Var55, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.CSRFToken).Resolve(ctx)
+		var templ_7745c5c3_Var63 string
+		templ_7745c5c3_Var63, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.CSRFToken).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 661, Col: 61}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 682, Col: 61}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var55)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "\"> <input type=\"hidden\" name=\"upload_id\" :value=\"uploadID\"> <input type=\"hidden\" name=\"sheet\" :value=\"sheet\"> <input type=\"hidden\" name=\"mb_column\" :value=\"mbColumn\"> <input type=\"hidden\" name=\"naziv_column\" :value=\"nazivColumn\"> <input type=\"hidden\" name=\"currency\" :value=\"currency\"> <input type=\"hidden\" name=\"enrich_original\" :value=\"enrichOriginal ? 'true' : 'false'\"> <input type=\"hidden\" name=\"include_derived\" :value=\"includeDerived ? 'true' : 'false'\"> <input type=\"hidden\" name=\"force_fresh\" :value=\"forceFresh ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_enabled\" :value=\"emailEnabled ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_recipients\" :value=\"emailRecipients\"> <input type=\"hidden\" name=\"email_on_success\" :value=\"emailOnSuccess ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_on_failure\" :value=\"emailOnFailure ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_on_cancel\" :value=\"emailOnCancel ? 'true' : 'false'\"><template x-for=\"y in selectedYears\" :key=\"'sub-y-' + y\"><input type=\"hidden\" name=\"years\" :value=\"y\"></template><template x-for=\"c in selectedCategories\" :key=\"'sub-c-' + c\"><input type=\"hidden\" name=\"categories\" :value=\"c\"></template><div class=\"text-xs\" style=\"color: var(--ink-secondary);\"><span x-show=\"selectedYears.length === 0 || selectedCategories.length === 0\" style=\"color: var(--accent-amber); font-weight: 500;\">Select at least 1 year and 1 metric category to start the job.</span> <span x-show=\"selectedYears.length > 0 && selectedCategories.length > 0\">Ready to scrape <strong style=\"color: var(--ink-primary);\" x-text=\"selectedCategories.length\"></strong> metric(s) across <strong style=\"color: var(--ink-primary);\" x-text=\"selectedYears.length\"></strong> year(s) in <strong style=\"color: var(--ink-primary);\" x-text=\"currency\"></strong>.</span></div><button type=\"submit\" :disabled=\"selectedYears.length === 0 || selectedCategories.length === 0\" class=\"btn btn-primary\"><span>Start Scrape Job</span> <span id=\"start-job-spinner\" class=\"htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent\"></span></button></form></section><!-- Save Preset Modal --><div x-show=\"savePresetOpen\" x-cloak class=\"modal-backdrop\" @keydown.escape.window=\"savePresetOpen = false\"><div @click.outside=\"savePresetOpen = false\" class=\"card modal-panel stack\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"save-preset-title\"><div class=\"card-header\" style=\"margin-bottom: 0; padding-bottom: 12px;\"><h3 id=\"save-preset-title\" class=\"card-title\">Save Current as Preset</h3><button type=\"button\" @click=\"savePresetOpen = false\" class=\"btn btn-ghost btn-compact btn-icon\" aria-label=\"Close modal\">&#x2715;</button></div><form hx-post=\"/presets\" hx-target=\"#preset-bar\" hx-swap=\"outerHTML\" @htmx:after-request=\"if ($event.detail.successful) { savePresetOpen = false; presetName = ''; }\" class=\"stack\"><input type=\"hidden\" name=\"_csrf\" value=\"")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var63)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var56 string
-		templ_7745c5c3_Var56, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.CSRFToken).Resolve(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 729, Col: 62}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var56)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 135, "\"> <input type=\"hidden\" name=\"upload_id\" :value=\"uploadID\"> <input type=\"hidden\" name=\"sheet\" :value=\"sheet\"> <input type=\"hidden\" name=\"mb_column\" :value=\"mbColumn\"> <input type=\"hidden\" name=\"naziv_column\" :value=\"nazivColumn\"> <input type=\"hidden\" name=\"currency\" :value=\"currency\"> <input type=\"hidden\" name=\"enrich_original\" :value=\"enrichOriginal ? 'true' : 'false'\"> <input type=\"hidden\" name=\"include_derived\" :value=\"includeDerived ? 'true' : 'false'\"> <input type=\"hidden\" name=\"force_fresh\" :value=\"forceFresh ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_enabled\" :value=\"(smtpConfigured && emailEnabled) ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_recipients\" :value=\"emailRecipients\"> <input type=\"hidden\" name=\"email_on_success\" :value=\"emailOnSuccess ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_on_failure\" :value=\"emailOnFailure ? 'true' : 'false'\"> <input type=\"hidden\" name=\"email_on_cancel\" :value=\"emailOnCancel ? 'true' : 'false'\"><template x-for=\"y in selectedYears\" :key=\"'sub-y-' + y\"><input type=\"hidden\" name=\"years\" :value=\"y\"></template><template x-for=\"c in selectedCategories\" :key=\"'sub-c-' + c\"><input type=\"hidden\" name=\"categories\" :value=\"c\"></template><div class=\"text-xs\" style=\"color: var(--ink-secondary);\"><span x-show=\"selectedYears.length === 0 || selectedCategories.length === 0\" style=\"color: var(--accent-amber); font-weight: 500;\">Select at least 1 year and 1 metric category to start the job.</span> <span x-show=\"selectedYears.length > 0 && selectedCategories.length > 0\">Ready to scrape <strong style=\"color: var(--ink-primary);\" x-text=\"selectedCategories.length\"></strong> metric(s) across <strong style=\"color: var(--ink-primary);\" x-text=\"selectedYears.length\"></strong> year(s) in <strong style=\"color: var(--ink-primary);\" x-text=\"currency\"></strong>.</span></div><button type=\"submit\" :disabled=\"selectedYears.length === 0 || selectedCategories.length === 0\" class=\"btn btn-primary\"><span>Start Scrape Job</span> <span id=\"start-job-spinner\" class=\"htmx-indicator inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent\"></span></button></form></section><!-- Save Preset Modal --><div x-show=\"savePresetOpen\" x-cloak class=\"modal-backdrop\" @keydown.escape.window=\"savePresetOpen = false\"><div @click.outside=\"savePresetOpen = false\" class=\"card modal-panel stack\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"save-preset-title\"><div class=\"card-header\" style=\"margin-bottom: 0; padding-bottom: 12px;\"><h3 id=\"save-preset-title\" class=\"card-title\">Save Current as Preset</h3><button type=\"button\" @click=\"savePresetOpen = false\" class=\"btn btn-ghost btn-compact btn-icon\" aria-label=\"Close modal\">&#x2715;</button></div><form hx-post=\"/presets\" hx-target=\"#preset-bar\" hx-swap=\"outerHTML\" @htmx:after-request=\"if ($event.detail.successful) { savePresetOpen = false; presetName = ''; }\" class=\"stack\"><input type=\"hidden\" name=\"_csrf\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "\"> <input type=\"hidden\" name=\"upload_id\" :value=\"uploadID\"> <input type=\"hidden\" name=\"currency\" :value=\"currency\"> <input type=\"hidden\" name=\"enrich_original\" :value=\"enrichOriginal ? 'true' : 'false'\"> <input type=\"hidden\" name=\"include_derived\" :value=\"includeDerived ? 'true' : 'false'\"><template x-for=\"y in selectedYears\" :key=\"'pr-y-' + y\"><input type=\"hidden\" name=\"years\" :value=\"y\"></template><template x-for=\"c in selectedCategories\" :key=\"'pr-c-' + c\"><input type=\"hidden\" name=\"categories\" :value=\"c\"></template><div class=\"field\"><label for=\"preset-name-input\">Preset name</label> <input id=\"preset-name-input\" type=\"text\" name=\"name\" x-model=\"presetName\" required maxlength=\"80\" placeholder=\"e.g. Hospitality M&A 5Y\"> <span class=\"field-hint\">Saves <span x-text=\"currency\"></span>, <span x-text=\"selectedYears.length\"></span> year(s), <span x-text=\"selectedCategories.length\"></span> metric(s), and Enrich/Derived toggles.</span></div><div class=\"actions-end\"><button type=\"button\" @click=\"savePresetOpen = false\" class=\"btn btn-secondary btn-compact\">Cancel</button> <button type=\"submit\" class=\"btn btn-primary btn-compact\">Save Preset</button></div></form></div></div></div>")
+		var templ_7745c5c3_Var64 string
+		templ_7745c5c3_Var64, templ_7745c5c3_Err = templruntime.NewAttributeExpression(props.CSRFToken).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/configure.templ`, Line: 750, Col: 62}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var64)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "\"> <input type=\"hidden\" name=\"upload_id\" :value=\"uploadID\"> <input type=\"hidden\" name=\"currency\" :value=\"currency\"> <input type=\"hidden\" name=\"enrich_original\" :value=\"enrichOriginal ? 'true' : 'false'\"> <input type=\"hidden\" name=\"include_derived\" :value=\"includeDerived ? 'true' : 'false'\"><template x-for=\"y in selectedYears\" :key=\"'pr-y-' + y\"><input type=\"hidden\" name=\"years\" :value=\"y\"></template><template x-for=\"c in selectedCategories\" :key=\"'pr-c-' + c\"><input type=\"hidden\" name=\"categories\" :value=\"c\"></template><div class=\"field\"><label for=\"preset-name-input\">Preset name</label> <input id=\"preset-name-input\" type=\"text\" name=\"name\" x-model=\"presetName\" required maxlength=\"80\" placeholder=\"e.g. Hospitality M&A 5Y\"> <span class=\"field-hint\">Saves <span x-text=\"currency\"></span>, <span x-text=\"selectedYears.length\"></span> year(s), <span x-text=\"selectedCategories.length\"></span> metric(s), and Enrich/Derived toggles.</span></div><div class=\"actions-end\"><button type=\"button\" @click=\"savePresetOpen = false\" class=\"btn btn-secondary btn-compact\">Cancel</button> <button type=\"submit\" class=\"btn btn-primary btn-compact\">Save Preset</button></div></form></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

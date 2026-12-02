@@ -214,7 +214,7 @@
         includeDerived: Boolean(cfg.include_derived),
         includeDerivedTouched: Boolean(cfg.include_derived_touched),
         forceFresh: Boolean(cfg.force_fresh),
-        emailEnabled: Boolean(cfg.email_enabled),
+        emailEnabled: Boolean(cfg.smtp_configured && cfg.email_enabled),
         emailRecipients: cfg.email_recipients || "",
         emailOnSuccess:
           cfg.email_on_success !== undefined

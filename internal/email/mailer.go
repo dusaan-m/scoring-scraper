@@ -8,6 +8,7 @@ import (
 	netmail "net/mail"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dusaan-m/scoring-scraper/internal/config"
@@ -52,10 +53,21 @@ func (cfg SMTPConfig) LogValue() slog.Value {
 	)
 }
 
+// SMTPStatus describes whether SMTP delivery is configured and verified ready.
+type SMTPStatus struct {
+	Configured bool
+	Verified   bool
+	Ready      bool
+	Reason     string
+}
+
 // Mailer sends job notification emails via SMTP.
 type Mailer struct {
 	cfg  SMTPConfig
 	from string
+
+	mu     sync.RWMutex
+	status SMTPStatus
 }
 
 // NewMailer constructs a Mailer with sensible port/timeout/sender defaults.
@@ -79,9 +91,31 @@ func NewMailer(cfg SMTPConfig) *Mailer {
 			from = parsed.Address
 		}
 	}
+
+	status := SMTPStatus{
+		Configured: false,
+		Ready:      false,
+		Reason:     "SMTP server is not configured",
+	}
+	if cfg.Host != "" && from != "" {
+		if _, err := netmail.ParseAddress(from); err != nil {
+			status = SMTPStatus{
+				Configured: true,
+				Ready:      false,
+				Reason:     "SMTP sender address is invalid",
+			}
+		} else {
+			status = SMTPStatus{
+				Configured: true,
+				Ready:      true,
+			}
+		}
+	}
+
 	return &Mailer{
-		cfg:  cfg,
-		from: from,
+		cfg:    cfg,
+		from:   from,
+		status: status,
 	}
 }
 
@@ -102,6 +136,100 @@ func NewMailerFromConfig(cfg config.Config, logger *slog.Logger) *Mailer {
 // IsConfigured reports whether the mailer has the minimum settings required to send mail.
 func (m *Mailer) IsConfigured() bool {
 	return m != nil && m.cfg.Host != "" && m.from != ""
+}
+
+// SMTPStatus returns the current readiness state of the SMTP mailer.
+func (m *Mailer) SMTPStatus() SMTPStatus {
+	if m == nil {
+		return SMTPStatus{
+			Configured: false,
+			Ready:      false,
+			Reason:     "SMTP server is not configured",
+		}
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.status
+}
+
+func (m *Mailer) setStatus(status SMTPStatus) {
+	m.mu.Lock()
+	m.status = status
+	m.mu.Unlock()
+}
+
+// Verify checks that the mailer is configured and can dial, negotiate TLS, and
+// authenticate with the configured SMTP server.
+func (m *Mailer) Verify(ctx context.Context) error {
+	if !m.IsConfigured() {
+		if m != nil {
+			m.setStatus(SMTPStatus{
+				Configured: false,
+				Verified:   false,
+				Ready:      false,
+				Reason:     "SMTP server is not configured",
+			})
+		}
+		return ErrNotConfigured
+	}
+	if _, err := netmail.ParseAddress(m.from); err != nil {
+		m.setStatus(SMTPStatus{
+			Configured: true,
+			Verified:   false,
+			Ready:      false,
+			Reason:     "SMTP sender address is invalid",
+		})
+		return fmt.Errorf("invalid SMTP_FROM address: %w", err)
+	}
+	client, err := m.newClient()
+	if err != nil {
+		m.setStatus(SMTPStatus{
+			Configured: true,
+			Verified:   false,
+			Ready:      false,
+			Reason:     "SMTP client configuration is invalid",
+		})
+		return fmt.Errorf("create smtp client: %w", err)
+	}
+	if err := client.DialWithContext(ctx); err != nil {
+		m.setStatus(SMTPStatus{
+			Configured: true,
+			Verified:   false,
+			Ready:      false,
+			Reason:     "SMTP server connection or authentication failed",
+		})
+		return fmt.Errorf("verify smtp connection: %w", err)
+	}
+	_ = client.Close()
+	m.setStatus(SMTPStatus{
+		Configured: true,
+		Verified:   true,
+		Ready:      true,
+	})
+	return nil
+}
+
+func (m *Mailer) newClient() (*mail.Client, error) {
+	opts := []mail.Option{
+		mail.WithPort(m.cfg.Port),
+		mail.WithTimeout(m.cfg.Timeout),
+	}
+	if !m.cfg.TLS {
+		opts = append(opts, mail.WithTLSPolicy(mail.NoTLS))
+	} else if m.cfg.Port == 465 {
+		opts = append(opts, mail.WithSSL())
+	} else {
+		opts = append(opts, mail.WithTLSPortPolicy(mail.TLSMandatory))
+	}
+	if m.cfg.User != "" {
+		if !m.cfg.TLS {
+			opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthPlainNoEnc))
+		} else {
+			opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthAutoDiscover))
+		}
+		opts = append(opts, mail.WithUsername(m.cfg.User), mail.WithPassword(m.cfg.Pass))
+	}
+	return mail.NewClient(m.cfg.Host, opts...)
 }
 
 // ShouldNotify reports whether the job's notification preferences match status.
@@ -159,27 +287,7 @@ func (m *Mailer) Send(
 		msg.AttachFile(trimmedAttachment)
 	}
 
-	opts := []mail.Option{
-		mail.WithPort(m.cfg.Port),
-		mail.WithTimeout(m.cfg.Timeout),
-	}
-	if !m.cfg.TLS {
-		opts = append(opts, mail.WithTLSPolicy(mail.NoTLS))
-	} else if m.cfg.Port == 465 {
-		opts = append(opts, mail.WithSSL())
-	} else {
-		opts = append(opts, mail.WithTLSPortPolicy(mail.TLSMandatory))
-	}
-	if m.cfg.User != "" {
-		if !m.cfg.TLS {
-			opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthPlainNoEnc))
-		} else {
-			opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthAutoDiscover))
-		}
-		opts = append(opts, mail.WithUsername(m.cfg.User), mail.WithPassword(m.cfg.Pass))
-	}
-
-	client, err := mail.NewClient(m.cfg.Host, opts...)
+	client, err := m.newClient()
 	if err != nil {
 		return fmt.Errorf("create smtp client: %w", err)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/dusaan-m/scoring-scraper/internal/config"
 	"github.com/dusaan-m/scoring-scraper/internal/domain"
+	"github.com/dusaan-m/scoring-scraper/internal/email"
 	"github.com/dusaan-m/scoring-scraper/internal/input"
 	"github.com/dusaan-m/scoring-scraper/internal/scraper"
 	"github.com/dusaan-m/scoring-scraper/internal/store"
@@ -94,6 +95,23 @@ func (s *server) layoutProps(r *http.Request, title, activeNav string) views.Lay
 func isSMTPConfigured(cfg config.Config) bool {
 	return strings.TrimSpace(cfg.SMTPHost) != "" &&
 		(strings.TrimSpace(cfg.SMTPFrom) != "" || strings.TrimSpace(cfg.SMTPUser) != "")
+}
+
+func (s *server) smtpStatus() email.SMTPStatus {
+	if s != nil && s.deps.SMTP != nil {
+		return s.deps.SMTP.SMTPStatus()
+	}
+	if s != nil && isSMTPConfigured(s.deps.Config) {
+		return email.SMTPStatus{
+			Configured: true,
+			Ready:      true,
+		}
+	}
+	return email.SMTPStatus{
+		Configured: false,
+		Ready:      false,
+		Reason:     "SMTP server is not configured",
+	}
 }
 
 func clientFactoryForDeps(deps Dependencies) worker.ClientFactory {

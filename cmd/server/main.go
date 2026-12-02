@@ -55,6 +55,15 @@ func runWithContext(ctx context.Context, cfg config.Config, onListen func(addr s
 	}()
 
 	mailer := email.NewMailerFromConfig(cfg, logger)
+	if mailer.IsConfigured() {
+		verifyCtx, cancelVerify := context.WithTimeout(ctx, 8*time.Second)
+		if err := mailer.Verify(verifyCtx); err != nil {
+			logger.Warn("smtp verification failed; email notifications disabled in web UI", "host", cfg.SMTPHost, "port", cfg.SMTPPort, "error", err)
+		} else {
+			logger.Info("smtp configuration verified", "host", cfg.SMTPHost, "port", cfg.SMTPPort)
+		}
+		cancelVerify()
+	}
 	hub := worker.NewHub(worker.HubConfig{Logger: logger})
 	manager, err := worker.NewManager(worker.ManagerConfig{
 		Store:              dataStore,
@@ -92,6 +101,7 @@ func runWithContext(ctx context.Context, cfg config.Config, onListen func(addr s
 			Sessions: sessions,
 			Hub:      hub,
 			Manager:  manager,
+			SMTP:     mailer,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,

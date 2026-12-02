@@ -365,10 +365,20 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	smtpStatus := s.smtpStatus()
 	emailEnabled := parseBoolParam(r.FormValue("email_enabled"))
 	rawRecipients := strings.TrimSpace(r.FormValue("email_recipients"))
 	var recipients []string
 	if emailEnabled {
+		if !smtpStatus.Ready {
+			msg := "Email notifications are unavailable because SMTP is not configured properly on the server."
+			if smtpStatus.Reason != "" {
+				msg = fmt.Sprintf("Email notifications are unavailable: %s.", smtpStatus.Reason)
+			}
+			setToastTrigger(w, msg, "error")
+			renderTempl(w, r, http.StatusUnprocessableEntity, views.ErrorAlert(msg))
+			return
+		}
 		recipients, err = email.NormalizeRecipients([]string{rawRecipients})
 		if err != nil || len(recipients) == 0 {
 			msg := "Please enter at least one valid notification email address."
@@ -379,7 +389,7 @@ func (s *server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 			renderTempl(w, r, http.StatusUnprocessableEntity, views.ErrorAlert(msg))
 			return
 		}
-	} else if rawRecipients != "" {
+	} else if rawRecipients != "" && smtpStatus.Ready {
 		if parsed, err := email.NormalizeRecipients([]string{rawRecipients}); err == nil {
 			recipients = parsed
 		}
@@ -482,7 +492,24 @@ func (s *server) buildConfigureProps(
 		}
 	}
 
-	smtpConfigured := isSMTPConfigured(s.deps.Config)
+	smtpStatus := s.smtpStatus()
+	smtpReady := smtpStatus.Ready
+	smtpUnavailableLabel := ""
+	smtpUnavailableReason := ""
+	if !smtpReady {
+		emailEnabled = false
+		if smtpStatus.Configured {
+			smtpUnavailableLabel = "SMTP check failed"
+			reason := strings.TrimSpace(smtpStatus.Reason)
+			if reason == "" {
+				reason = "SMTP server connection or authentication failed"
+			}
+			smtpUnavailableReason = "Unavailable — " + reason + ". Check server logs."
+		} else {
+			smtpUnavailableLabel = "SMTP unconfigured"
+			smtpUnavailableReason = "Unavailable — SMTP server is not configured."
+		}
+	}
 	eta := estimateJobETA(r.Context(), s.deps.Store, s.deps.Config, validation, currency, selectedCategories, forceFresh)
 	csrf := CSRFTokenFromContext(r.Context())
 
@@ -499,9 +526,11 @@ func (s *server) buildConfigureProps(
 			CSRFToken:      csrf,
 			UploadID:       uploadID,
 		},
-		ETA:            eta,
-		SMTPConfigured: smtpConfigured,
-		CSRFToken:      csrf,
+		ETA:                   eta,
+		SMTPConfigured:        smtpReady,
+		SMTPUnavailableLabel:  smtpUnavailableLabel,
+		SMTPUnavailableReason: smtpUnavailableReason,
+		CSRFToken:             csrf,
 		InitData: views.ConfigureInitData{
 			UploadID:              uploadID,
 			SelectedSheet:         validation.SelectedSheet,
@@ -521,7 +550,7 @@ func (s *server) buildConfigureProps(
 			EmailOnSuccess:        emailOnSuccess,
 			EmailOnFailure:        emailOnFailure,
 			EmailOnCancel:         emailOnCancel,
-			SMTPConfigured:        smtpConfigured,
+			SMTPConfigured:        smtpReady,
 		},
 	}, nil
 }

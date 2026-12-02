@@ -104,12 +104,14 @@ type ConfigureInitData struct {
 }
 
 type ConfigureProps struct {
-	Validation     ValidationPreviewProps
-	Presets        PresetBarProps
-	ETA            ETAEstimate
-	InitData       ConfigureInitData
-	SMTPConfigured bool
-	CSRFToken      string
+	Validation            ValidationPreviewProps
+	Presets               PresetBarProps
+	ETA                   ETAEstimate
+	InitData              ConfigureInitData
+	SMTPConfigured        bool
+	SMTPUnavailableLabel  string
+	SMTPUnavailableReason string
+	CSRFToken             string
 }
 
 type WorkspaceProps struct {

@@ -691,6 +691,27 @@ html.dark {
     transform: translateX(16px);
   }
 
+  .toggle-row.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    user-select: none;
+  }
+
+  .toggle-row.is-disabled .toggle-title {
+    color: var(--ink-muted);
+  }
+
+  input[type="checkbox"].toggle-switch:disabled {
+    cursor: not-allowed;
+    background: var(--border-hairline);
+    border-color: var(--border-strong);
+  }
+
+  input[type="checkbox"].toggle-switch:disabled::before {
+    background: var(--bg-subtle);
+    box-shadow: none;
+  }
+
   input[type="checkbox"].toggle-switch:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--accent-blue-soft);

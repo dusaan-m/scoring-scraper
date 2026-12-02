@@ -570,7 +570,13 @@ templ ConfigureSection(props ConfigureProps) {
 					<p class="card-subtitle">Configure workbook enrichment, analytical computations, cache behavior, and email delivery.</p>
 				</div>
 				if !props.SMTPConfigured {
-					<span class="chip chip-neutral">SMTP unconfigured</span>
+					<span class={ "chip", templ.KV("chip-amber", props.SMTPUnavailableLabel == "SMTP check failed"), templ.KV("chip-neutral", props.SMTPUnavailableLabel != "SMTP check failed") }>
+						if props.SMTPUnavailableLabel != "" {
+							{ props.SMTPUnavailableLabel }
+						} else {
+							SMTP unconfigured
+						}
+					</span>
 				}
 			</div>
 
@@ -599,15 +605,30 @@ templ ConfigureSection(props ConfigureProps) {
 					<input type="checkbox" class="toggle-switch" x-model="forceFresh" @change="scheduleETA()"/>
 				</label>
 
-				<label class="toggle-row">
+				<label
+					class={ "toggle-row", templ.KV("is-disabled", !props.SMTPConfigured) }
+					title={ props.SMTPUnavailableReason }
+				>
 					<span class="toggle-copy">
 						<span class="toggle-title">Email notification with Excel workbook</span>
-						<span class="field-hint">Attach the exported multi-sheet Excel workbook when the job finishes.</span>
+						if props.SMTPConfigured {
+							<span class="field-hint">Attach the exported multi-sheet Excel workbook when the job finishes.</span>
+						} else if props.SMTPUnavailableReason != "" {
+							<span class="field-hint">{ props.SMTPUnavailableReason }</span>
+						} else {
+							<span class="field-hint">Unavailable — SMTP server is not configured.</span>
+						}
 					</span>
-					<input type="checkbox" class="toggle-switch" x-model="emailEnabled"/>
+					<input
+						type="checkbox"
+						class="toggle-switch"
+						x-model="emailEnabled"
+						disabled?={ !props.SMTPConfigured }
+						aria-disabled={ fmt.Sprintf("%t", !props.SMTPConfigured) }
+					/>
 				</label>
 
-				<div x-show="emailEnabled" x-cloak class="inset-panel stack mt-2" style="gap: 10px;">
+				<div x-show="smtpConfigured && emailEnabled" x-cloak class="inset-panel stack mt-2" style="gap: 10px;">
 					<div class="field">
 						<label for="email-recipients-input" class="text-xs">Recipient email(s) (comma-separated)</label>
 						<input
@@ -667,7 +688,7 @@ templ ConfigureSection(props ConfigureProps) {
 				<input type="hidden" name="enrich_original" :value="enrichOriginal ? 'true' : 'false'"/>
 				<input type="hidden" name="include_derived" :value="includeDerived ? 'true' : 'false'"/>
 				<input type="hidden" name="force_fresh" :value="forceFresh ? 'true' : 'false'"/>
-				<input type="hidden" name="email_enabled" :value="emailEnabled ? 'true' : 'false'"/>
+				<input type="hidden" name="email_enabled" :value="(smtpConfigured && emailEnabled) ? 'true' : 'false'"/>
 				<input type="hidden" name="email_recipients" :value="emailRecipients"/>
 				<input type="hidden" name="email_on_success" :value="emailOnSuccess ? 'true' : 'false'"/>
 				<input type="hidden" name="email_on_failure" :value="emailOnFailure ? 'true' : 'false'"/>
