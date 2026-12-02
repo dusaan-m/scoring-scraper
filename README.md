@@ -1,173 +1,111 @@
 # scoring-scraper
 
-A self-hosted web app that collects company financial and ownership data from
-scoring.rs, tracks scraping jobs, and exports the results.
+A self-hosted web app for pulling company financial and ownership data from [scoring.rs](http://www.scoring.rs) and exporting it to Excel.
 
-## Overview & key features
+Built with Go, `templ`, HTMX, Tailwind CSS, and SQLite.
 
-- **Concurrent scraping:** bounded company workers per job and across all jobs,
-  with rate-limit backoff, pause/resume, cancellation, and live progress.
-- **SQLite cache:** SQLite in WAL mode stores job state and cached financial
-  and ownership responses. Cache lifetimes are configurable.
-- **Credential handling:** scoring.rs credentials are kept in process memory
-  for scraping and carried in an AES-256-GCM encrypted, HTTP-only session
-  cookie. The application does not persist scoring passwords in SQLite or
-  application logs. In production, use a stable `SESSION_SECRET` of at least
-  32 bytes.
-- **Live web UI:** server-rendered `templ` pages with HTMX, Tailwind CSS v4,
-  and Server-Sent Events (SSE) for job updates.
-- **Job History:** inspect prior jobs, retry failed companies, and resume
-  interrupted jobs from their persisted checkpoints.
-- **Flexible input:** upload CSV or XLSX files, or paste identifiers or
-  tabular data. Preview, validate, and map input columns before starting a job.
-- **Excel exports:** typed, multi-sheet XLSX workbooks with a summary/errors
-  sheet and selected-year sheets. Enrich Mode retains source columns; optional
-  derived analytics are included when at least two years are selected.
-- **Email notifications:** optional SMTP delivery of HTML notifications, with
-  plain-text alternatives and the result workbook attached when available.
+## What it does
 
-## Architecture & security model
+- **Flexible input:** Upload a CSV/XLSX file or paste company IDs or table rows directly. Preview the data and map columns before starting a job.
+- **Background scraping with live progress:** Runs concurrent workers per job with rate-limit backoff and live SSE updates in the browser. Jobs can be paused, resumed, or canceled anytime.
+- **Caching and job history:** Keeps jobs, checkpoints, and cached responses in SQLite (WAL mode). You can check past runs, retry failed companies, or resume jobs interrupted by a restart.
+- **Excel exports:** Generates multi-sheet `.xlsx` workbooks with a summary/errors tab and one sheet per selected year. Supports keeping your original columns (Enrich Mode) and adds derived analytics when two or more years are selected.
+- **Optional email notifications:** Sends an email with the finished workbook attached once a job wraps up.
 
-The Go HTTP server serves the UI and API. A worker manager maintains a FIFO
-queue for each user while enforcing per-job and global scraping limits. Job
-records, checkpoints, and response cache entries are stored in SQLite with WAL
-enabled. An in-process retention janitor runs at startup and every six hours;
-it removes old inactive jobs, expired cache entries, old exports, and stale
-temporary files according to `RETENTION_DAYS`.
+## How credentials are handled
 
-Sessions are encrypted with AES-256-GCM using a key derived from
-`SESSION_SECRET`. The cookie is HTTP-only, SameSite=Lax, and Secure in
-production. CSRF protection is enabled, and forwarded client/protocol headers
-are trusted only when `TRUST_PROXY=true`. Scoring credentials are not stored in
-SQLite or logs.
+Your `scoring.rs` username and password are never written to SQLite or logs. They stay in memory while jobs run and are stored in an AES-256-GCM encrypted, HTTP-only session cookie.
 
-In the Compose deployment, `cloudflared` runs as a sidecar and connects to
-Cloudflare Tunnel. Cloudflare routes the public hostname to `http://app:8080`
-over the Compose network; the app container does not publish a host port.
+In development, an ephemeral `SESSION_SECRET` is generated on startup if you leave it empty. In production, set a fixed secret of at least 32 bytes so sessions survive restarts.
 
-## Local development
+## Running locally
 
-### Prerequisites
+Prerequisites:
 
-- Go 1.26 or newer (the repository's `mise.toml` pins Go 1.26.11).
-- The `templ` CLI (version 0.3.1118 is pinned in `mise.toml`).
-- The Tailwind CSS v4 standalone CLI. `make` looks for `tailwindcss` on
-  `PATH`, or falls back to `./bin/tailwindcss`. The Docker build uses v4.3.5.
+- Go 1.26+
+- `templ` CLI (`mise.toml` pins both Go and `templ`)
+- Tailwind CSS v4 standalone CLI (`tailwindcss` on `PATH`, or placed at `./bin/tailwindcss`)
 
-Copy the example configuration, then load it into the current shell before
-running the app. `.env` is not automatically loaded by `make dev`.
+Copy the example config, load it into your shell, build the assets, and start the server:
 
 ```sh
 cp .env.example .env
-set -a
-. ./.env
-set +a
+set -a && . ./.env && set +a
 make assets
 make dev
 ```
 
-The server listens on `PORT` (default `8080`). In development, if
-`SESSION_SECRET` is empty, the app generates an ephemeral secret; sessions
-will be invalidated when the process restarts. Set a stable secret if you need
-sessions to survive local restarts.
+The app runs on `http://localhost:8080` by default (`.env` is not loaded automatically by `make dev`).
 
-Build commands:
+To build a standalone binary:
 
 ```sh
-make build        # bin/scoring-scraper for the current platform
-make build-linux  # bin/scoring-scraper for linux/amd64
+make build        # current OS/arch -> bin/scoring-scraper
+make build-linux  # linux/amd64     -> bin/scoring-scraper
 ```
 
-`make assets` runs `templ generate` and builds the minified Tailwind stylesheet.
-`make dev` runs `go run ./cmd/server`.
+## Deploying with Docker & Cloudflare Tunnel
 
-## Configuration reference
+The Compose setup runs the app next to `cloudflared`, so you don't need to expose any host ports.
 
-All settings below are read from environment variables. Defaults are the
-application defaults; Compose overrides `APP_ENV`, `TRUST_PROXY`, `DATA_DIR`,
-and `DB_PATH` as noted.
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `APP_ENV` | `development` | Set to `production` to enable production cookie behavior and require `SESSION_SECRET` with at least 32 bytes. |
-| `PORT` | `8080` | HTTP listen port. |
-| `BASE_URL` | `https://scoring.milivojevic.tech` | Absolute public origin used for links and CSRF trusted-origin checks. |
-| `TRUST_PROXY` | `false` | Trust forwarded client/protocol headers. Enable only behind a trusted proxy such as Cloudflare. Compose defaults this to `true`. |
-| `SESSION_SECRET` | Empty | Encryption key material for sessions. Required in production; keep it private and stable across restarts. In development, an empty value generates an ephemeral secret. |
-| `LOG_LEVEL` | `info` | Minimum log severity: `debug`, `info`, `warn`, or `error`. |
-| `LOG_FORMAT` | `text` in development; `json` in production | Log output format: `text` or `json`. |
-| `DATA_DIR` | `data` | Application data and temporary-file directory. Compose sets this to `/app/data`. |
-| `DB_PATH` | `data/scoring.db` | SQLite database path. Compose sets this to `/app/data/scoring.db`. |
-| `SCORING_BASE_URL` | `http://www.scoring.rs` | Base URL for the scoring.rs service. |
-| `SCORING_INSECURE_TLS` | `false` | Disable certificate verification for scoring.rs connections. Troubleshooting only; do not enable in production. |
-| `SCRAPER_WORKERS_PER_JOB` | `3` | Maximum concurrent company workers for each job. |
-| `SCRAPER_MAX_GLOBAL_WORKERS` | `12` | Maximum concurrent company workers across all jobs. |
-| `CACHE_FINANCIALS_TTL_HOURS` | `168` | Cache lifetime for financial responses, in hours. |
-| `CACHE_OWNERSHIP_TTL_HOURS` | `168` | Cache lifetime for ownership responses, in hours. |
-| `RETENTION_DAYS` | `30` | Age in days after which completed/inactive job records and related data are eligible for cleanup. Set to `0` or less to disable the janitor. |
-| `SMTP_HOST` | Empty | SMTP server hostname. Leave empty to disable email notifications. |
-| `SMTP_PORT` | `587` | SMTP server port. |
-| `SMTP_USER` | Empty | Optional SMTP authentication username; can also supply the sender address when `SMTP_FROM` is empty. |
-| `SMTP_PASS` | Empty | Optional SMTP authentication password. |
-| `SMTP_FROM` | Empty | Sender address for notifications. If empty, a valid email address in `SMTP_USER` is used. |
-| `SMTP_TLS` | `true` | Use TLS/STARTTLS for SMTP. |
-| `CLOUDFLARE_TUNNEL_TOKEN` | Empty | Cloudflare Tunnel token. Required by the Compose `cloudflared` service. |
-
-`BASE_URL` and `SCORING_BASE_URL` must be absolute URLs. In `.env.example`,
-`LOG_FORMAT` is intentionally blank so the application selects the default
-based on `APP_ENV`.
-
-## Deployment with Docker Compose & Cloudflare Tunnel
-
-1. Copy the example environment file and configure production values:
+1. Create `.env` from `.env.example`:
 
    ```sh
    cp .env.example .env
    ```
 
-   Set `APP_ENV=production`, `TRUST_PROXY=true`, and `BASE_URL` to your public
-   HTTPS origin. Generate a secret with at least 32 bytes of entropy (for
-   example, `openssl rand -hex 32`), then put the result in `SESSION_SECRET`.
-   Keep this secret private and unchanged across restarts.
+2. Set your production values in `.env`:
+   - `BASE_URL`: your public HTTPS URL
+   - `SESSION_SECRET`: generate one with `openssl rand -hex 32`
+   - `CLOUDFLARE_TUNNEL_TOKEN`: tunnel token from Cloudflare Zero Trust
 
-2. In Cloudflare Zero Trust, create a Cloudflare Tunnel and copy its tunnel
-   token into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. Configure a Public Hostname
-   route for `scoring.milivojevic.tech` with service type HTTP and URL
-   `http://app:8080`. The hostname should match `BASE_URL` (or update both to
-   your hostname).
+3. In Cloudflare Zero Trust, point your tunnel's public hostname to `http://app:8080` (HTTP).
 
-3. From the repository root, build and start the services:
+4. Start the stack:
 
    ```sh
    make docker-up
-   # Equivalent:
-   docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
    ```
 
-   Compose starts the Go app and the `cloudflared` sidecar. The SQLite database
-   and other application data are persisted in the named volume `scoring_data`,
-   mounted at `/app/data` in the app container. Compose checks app readiness
-   through `/healthz`; the endpoint returns healthy only when SQLite responds.
-
-4. To stop the deployment:
+   To stop it:
 
    ```sh
    make docker-down
-   # Equivalent:
-   docker compose --env-file .env -f deploy/docker-compose.yml down
    ```
 
-The server handles `SIGINT` and `SIGTERM` with a graceful shutdown: it allows
-HTTP shutdown and workers up to 15 seconds, then marks remaining active jobs
-interrupted. At startup, any jobs left non-terminal are also marked
-interrupted. Their completed work is checkpointed in SQLite and can be resumed
-from Job History after signing in again; the session cookie requires the same
-`SESSION_SECRET` to remain valid. The Compose services use
-`restart: unless-stopped`.
+Compose sets `APP_ENV=production` and `TRUST_PROXY=true` by default, stores the SQLite database in the `scoring_data` volume, and uses `/healthz` for health checks. On shutdown (`SIGINT`/`SIGTERM`), active jobs get a short grace period to finish up and anything still running is marked interrupted so you can resume it later.
 
-## Testing & verification
+## Configuration
 
-Run the project checks from the repository root:
+All settings are configured via environment variables (see [`.env.example`](.env.example)):
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `APP_ENV` | `development` | Set to `production` for secure cookies and strict `SESSION_SECRET` checks. |
+| `PORT` | `8080` | HTTP listen port. |
+| `BASE_URL` | `https://scoring.milivojevic.tech` | Public origin used for links and CSRF checks (must include scheme). |
+| `TRUST_PROXY` | `false` | Trust proxy headers (`true` by default in Docker Compose). |
+| `SESSION_SECRET` | empty | Session encryption key (32+ bytes required in production). |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
+| `LOG_FORMAT` | `text` (dev) / `json` (prod) | `text` or `json`. |
+| `DATA_DIR` | `data` | Directory for app data and temp files (`/app/data` in Compose). |
+| `DB_PATH` | `data/scoring.db` | SQLite file path (`/app/data/scoring.db` in Compose). |
+| `SCORING_BASE_URL` | `http://www.scoring.rs` | Base URL for scoring.rs. |
+| `SCORING_INSECURE_TLS` | `false` | Skip TLS verification for scoring.rs (debugging only). |
+| `SCRAPER_WORKERS_PER_JOB` | `3` | Max concurrent workers per job. |
+| `SCRAPER_MAX_GLOBAL_WORKERS` | `12` | Max concurrent workers across all jobs. |
+| `CACHE_FINANCIALS_TTL_HOURS` | `168` | Cache TTL for financial data (hours). |
+| `CACHE_OWNERSHIP_TTL_HOURS` | `168` | Cache TTL for ownership data (hours). |
+| `RETENTION_DAYS` | `30` | Days before old inactive jobs, cache, and exports are cleaned up (`<= 0` disables cleanup). |
+| `SMTP_HOST` | empty | SMTP server host. Leave empty to disable emails. |
+| `SMTP_PORT` | `587` | SMTP server port. |
+| `SMTP_USER` | empty | SMTP username (also used as sender if `SMTP_FROM` is empty). |
+| `SMTP_PASS` | empty | SMTP password. |
+| `SMTP_FROM` | empty | Sender email address. |
+| `SMTP_TLS` | `true` | Use TLS/STARTTLS for SMTP. |
+| `CLOUDFLARE_TUNNEL_TOKEN` | empty | Required for `cloudflared` in Docker Compose. |
+
+## Tests
 
 ```sh
 make test
@@ -175,10 +113,9 @@ make test-race
 make vet
 ```
 
-The default test suite uses local test servers and does not require scoring.rs
-credentials. An opt-in live smoke test logs in to scoring.rs and checks a
-company's financial and network data. Set credentials in the environment and
-run:
+The default test suite runs against local mock servers and doesn't need a `scoring.rs` account.
+
+To run the live smoke test against `scoring.rs` directly:
 
 ```sh
 SCORING_USERNAME='your-username' \
@@ -187,6 +124,4 @@ SCORING_LIVE_TEST=1 \
 go test ./internal/scraper -run '^TestLiveScoringRSSmoke$' -v
 ```
 
-If `SCORING_USERNAME` or `SCORING_PASSWORD` is missing, the test also looks for
-`username=` and `password=` entries in the repository's `.env`; if credentials
-are unavailable, it skips. The live test makes real requests to scoring.rs.
+If those env vars aren't set, the test also checks for `username=` and `password=` in `.env`, and skips if neither is found.
