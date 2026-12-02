@@ -139,6 +139,7 @@ func runWithContext(ctx context.Context, cfg config.Config, onListen func(addr s
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	hub.Close()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		result = errors.Join(result, fmt.Errorf("shutdown HTTP server: %w", err))
 	}

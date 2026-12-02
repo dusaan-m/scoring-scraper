@@ -112,6 +112,9 @@ type Hub struct {
 	now               func() time.Time
 	logger            *slog.Logger
 
+	closeOnce sync.Once
+	closed    chan struct{}
+
 	mu   sync.Mutex
 	jobs map[string]*jobHubState
 	subs map[string]map[*subscriber]struct{}
@@ -132,9 +135,21 @@ func NewHub(cfg HubConfig) *Hub {
 		heartbeatInterval: cfg.HeartbeatInterval,
 		now:               cfg.Now,
 		logger:            cfg.Logger,
+		closed:            make(chan struct{}),
 		jobs:              make(map[string]*jobHubState),
 		subs:              make(map[string]map[*subscriber]struct{}),
 	}
+}
+
+// Close terminates all active SSE streams and prevents new ones from blocking.
+// Close is safe to call multiple times.
+func (h *Hub) Close() {
+	if h == nil || h.closed == nil {
+		return
+	}
+	h.closeOnce.Do(func() {
+		close(h.closed)
+	})
 }
 
 // InitJob initializes or resets the progress snapshot for jobID.
@@ -440,6 +455,14 @@ func (h *Hub) Subscribe(jobID string) (<-chan Event, func()) {
 
 // ServeSSE streams live job events and periodic keepalive heartbeats over Server-Sent Events.
 func (h *Hub) ServeSSE(w http.ResponseWriter, r *http.Request, jobID string) {
+	if h.closed != nil {
+		select {
+		case <-h.closed:
+			return
+		default:
+		}
+	}
+
 	events, unsubscribe := h.Subscribe(jobID)
 	defer unsubscribe()
 
@@ -469,6 +492,8 @@ func (h *Hub) ServeSSE(w http.ResponseWriter, r *http.Request, jobID string) {
 
 	for {
 		select {
+		case <-h.closed:
+			return
 		case <-r.Context().Done():
 			return
 		case ev, ok := <-events:

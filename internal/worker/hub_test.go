@@ -307,3 +307,36 @@ func TestHubServeSSERejectsNonFlusher(t *testing.T) {
 		t.Fatalf("non-flusher status = %d, want 500", w.code)
 	}
 }
+
+func TestHubCloseTerminatesSSEStreams(t *testing.T) {
+	hub := NewHub(HubConfig{HeartbeatInterval: time.Hour})
+	hub.InitJob("job-close", domain.JobStatusRunning, 5, 5, 0, 0, 0, 0, 0)
+
+	handlerDone := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(handlerDone)
+		hub.ServeSSE(w, r, "job-close")
+	}))
+	defer srv.Close()
+
+	resp, err := srv.Client().Get(srv.URL)
+	if err != nil {
+		t.Fatalf("connect SSE: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	// Read at least one line to confirm the stream is active before closing hub.
+	scanner := bufio.NewScanner(resp.Body)
+	if !scanner.Scan() {
+		t.Fatalf("expected initial SSE frame, err=%v", scanner.Err())
+	}
+
+	hub.Close()
+	hub.Close() // idempotent
+
+	select {
+	case <-handlerDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("SSE handler did not exit after Hub.Close()")
+	}
+}

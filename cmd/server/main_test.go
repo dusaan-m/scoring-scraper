@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dusaan-m/scoring-scraper/internal/config"
+	"github.com/dusaan-m/scoring-scraper/internal/crypto"
 	"github.com/dusaan-m/scoring-scraper/internal/domain"
 	"github.com/dusaan-m/scoring-scraper/internal/store"
 )
@@ -83,6 +85,54 @@ func TestRunWithContextCancelsGracefully(t *testing.T) {
 	server := startTestServer(t, testConfig(t, 0))
 	if err := server.stop(); err != nil {
 		t.Fatalf("server shutdown: %v", err)
+	}
+}
+
+func TestRunWithContextGracefulShutdownWithOpenSSE(t *testing.T) {
+	cfg := testConfig(t, 0)
+	createPreexistingJob(t, cfg.DBPath, "sse-job", domain.JobStatusCompleted, time.Now().Add(-time.Minute))
+	server := startTestServer(t, cfg)
+
+	sessions, err := crypto.NewSessionManager(cfg.SessionSecret, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := sessions.Seal(crypto.SessionPayload{
+		Username:  "test-owner",
+		Password:  "secret",
+		IssuedAt:  time.Now(),
+		ExpiresAt: time.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, err := http.NewRequest(http.MethodGet, "http://"+server.addr+"/jobs/sse-job/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	req.AddCookie(&http.Cookie{Name: crypto.SessionCookieName, Value: token})
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("connect SSE: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("SSE status = %d, want 200", resp.StatusCode)
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	if !scanner.Scan() {
+		t.Fatalf("expected initial SSE line, err=%v", scanner.Err())
+	}
+
+	started := time.Now()
+	if err := server.stop(); err != nil {
+		t.Fatalf("server shutdown with open SSE: %v", err)
+	}
+	if elapsed := time.Since(started); elapsed > 3*time.Second {
+		t.Fatalf("server shutdown with open SSE took %v, want < 3s", elapsed)
 	}
 }
 
