@@ -2,6 +2,8 @@ name: scoring-scraper
 
 services:
   app:
+    image: scoring-scraper:latest
+    container_name: scoring-scraper
     build:
       context: ..
       dockerfile: deploy/Dockerfile
