@@ -26,7 +26,7 @@ RUN templ generate \
     && mkdir -p /out \
     && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/scoring-scraper ./cmd/server
 
-FROM alpine:3.21 AS runtime
+FROM alpine:3.25 AS runtime
 
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S -g 10001 app \
